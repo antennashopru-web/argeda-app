@@ -8,6 +8,16 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Уведомления об этапах заказа («Готов к выдаче») и их проверка после перезагрузки телефона -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Android 11+: чтобы увидеть приложение камеры для поиска по фото -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="false"
@@ -34,14 +44,15 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="ru.argeda.design" android:host="order" />
             </intent-filter>
-            <!-- Ссылки сайта открываются в приложении (App Links; подтверждение — argeda.ru/.well-known/assetlinks.json) -->
+            <!-- Ссылки сайта открываются в приложении (App Links; подтверждение — argeda.ru/.well-known/assetlinks.json).
+                 В тестовой ARGEDA — ссылки копии kopiya.argeda.ru -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
-                <data android:host="argeda.ru" />
-                <data android:host="www.argeda.ru" />
+                <data android:host="${siteHost}" />
+                <data android:host="${siteHostWww}" />
                 <data android:pathPrefix="/product/" />
                 <data android:pathPrefix="/catalog" />
                 <data android:pathPrefix="/search" />
@@ -49,6 +60,17 @@
                 <data android:pathPrefix="/account/orders" />
             </intent-filter>
         </activity>
+        <!-- Раз в 15 минут проверяет этапы заказов вошедшего покупателя и показывает уведомления -->
+        <service
+            android:name=".OrderWatch"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Снимок с камеры для поиска по фото: камера пишет в cache/photos по разовому разрешению -->
+        <provider
+            android:name=".PhotoProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <!-- Ответ Android об установке обновления -->
         <receiver
             android:name=".UpdateReceiver"

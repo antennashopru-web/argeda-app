@@ -30,6 +30,7 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
@@ -57,11 +58,10 @@ class MainActivity : Activity() {
     private lateinit var netbar: TextView
     private var net: Net? = null
     private var lastUrl: String? = null
-    private var fileCallback: ValueCallback<Array<Uri>?>? = null
+    private val photos = PhotoPicker(this, REQ_FILE, REQ_PHOTO_CAMERA)
     private var cameraRequest: PermissionRequest? = null
     private var geoCallback: GeolocationPermissions.Callback? = null
     private var geoOrigin: String? = null
-    private var signingOut = false
     private var notMemberShown = false
     private var sandbar: TextView? = null
     private var baseUa: String? = null
@@ -77,6 +77,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        // Вылеты записываем и при следующем запуске отправляем на сервер (см. CrashLog)
+        CrashLog.install(this, BuildConfig.CABINET, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+        CrashLog.sendPending(this, Links.CRASH)
         setContentView(R.layout.main)
         web = view(R.id.web)
         progress = view(R.id.progress)
@@ -182,8 +185,7 @@ class MainActivity : Activity() {
                 if (which == ROLE_KEYS.size) {
                     // Вход на копии один на все роли: чтобы зайти другим аккаунтом, сначала выходим
                     if (first) setRole("buyer")
-                    signingOut = true
-                    web.loadUrl(Links.SIGNOUT)
+                    signOut()
                 } else {
                     setRole(ROLE_KEYS[which])
                     offline.visibility = View.GONE
@@ -244,13 +246,6 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String?) {
                 CookieManager.getInstance().flush()
-                if (signingOut) {
-                    // Вышли из чужого аккаунта: возвращаемся на вход в кабинет
-                    signingOut = false
-                    notMemberShown = false
-                    BadgeJobService.reset(this@MainActivity)
-                    view.loadUrl(home())
-                }
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError?) {
@@ -288,19 +283,10 @@ class MainActivity : Activity() {
             }
 
             // Фото товаров, документы для карточки компании
+            // Можно сразу снять камерой или выбрать файлы (несколько сразу, если страница разрешает)
             override fun onShowFileChooser(
                 view: WebView, callback: ValueCallback<Array<Uri>?>, params: FileChooserParams
-            ): Boolean {
-                fileCallback?.onReceiveValue(null)
-                fileCallback = callback
-                return try {
-                    startActivityForResult(params.createIntent(), REQ_FILE)
-                    true
-                } catch (e: ActivityNotFoundException) {
-                    fileCallback = null
-                    false
-                }
-            }
+            ): Boolean = photos.open(callback, params)
 
             // Камера для сканера штрихкодов на страницах кабинета
             override fun onPermissionRequest(request: PermissionRequest) {
@@ -359,8 +345,10 @@ class MainActivity : Activity() {
                 val ok = comma > 0 && head.contains("base64") &&
                     Downloads.saveBase64(this, url.substring(comma + 1), type, web.title)
                 Toast.makeText(this, if (ok) R.string.download_saved else R.string.download_failed, Toast.LENGTH_SHORT).show()
-            } else {
-                Downloads.fromUrl(this, url, userAgent, disposition, mime)
+            } else if (!Downloads.fromUrl(this, url, userAgent, disposition, mime)) {
+                // «Загрузки» телефона выключены или ссылка необычная — не падаем, отдаём файл браузеру
+                Toast.makeText(this, R.string.download_in_browser, Toast.LENGTH_LONG).show()
+                openExternal(Uri.parse(url))
             }
         }
     }
@@ -392,6 +380,12 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun loggedOut() {
             BadgeJobService.reset(this@MainActivity)
+        }
+
+        /** Страница закончила выход на сайте (см. signOut). */
+        @JavascriptInterface
+        fun signedOut() {
+            runOnUiThread { finishSignOut() }
         }
 
         @JavascriptInterface
@@ -480,12 +474,43 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle(R.string.not_member_title)
             .setMessage(R.string.not_member_text)
-            .setPositiveButton(R.string.not_member_signout) { _, _ ->
-                signingOut = true
-                web.loadUrl(Links.SIGNOUT)
-            }
+            .setPositiveButton(R.string.not_member_signout) { _, _ -> signOut() }
             .setNegativeButton(R.string.not_member_stay) { _, _ -> notMemberShown = false }
             .show()
+    }
+
+    /**
+     * Выход из аккаунта. Раньше приложение открывало /api/auth/signout, но сайт там только спрашивает «Выйти?»,
+     * и вход оставался прежним. Теперь: просим сайт выйти по-настоящему (POST с токеном, как кнопка «Выйти»),
+     * а затем в любом случае стираем вход в самом приложении (cookie и данные страниц) и открываем вход заново.
+     */
+    private var signOutDone = true
+    private val signOutTimeout = Runnable { finishSignOut() }
+
+    private fun signOut() {
+        signOutDone = false
+        offline.visibility = View.GONE
+        BadgeJobService.reset(this)
+        handler.removeCallbacks(signOutTimeout)
+        handler.postDelayed(signOutTimeout, 5000)
+        web.evaluateJavascript(SIGNOUT_JS, null)
+    }
+
+    private fun finishSignOut() {
+        if (signOutDone) return
+        signOutDone = true
+        handler.removeCallbacks(signOutTimeout)
+        notMemberShown = false
+        val cookies = CookieManager.getInstance()
+        cookies.removeAllCookies(object : ValueCallback<Boolean> {
+            override fun onReceiveValue(value: Boolean?) {
+                cookies.flush()
+                WebStorage.getInstance().deleteAllData()
+                web.clearHistory()
+                web.loadUrl(home())
+                Toast.makeText(this@MainActivity, R.string.signed_out, Toast.LENGTH_SHORT).show()
+            }
+        })
     }
 
     private fun askHttpAuth(view: WebView, handler: HttpAuthHandler, host: String?, realm: String?) {
@@ -532,6 +557,10 @@ class MainActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, results: IntArray) {
+        if (requestCode == REQ_PHOTO_CAMERA) {
+            photos.onPermission(results.isNotEmpty() && results[0] == PackageManager.PERMISSION_GRANTED)
+            return
+        }
         val geo = geoCallback
         if (requestCode == REQ_LOCATION && geo != null) {
             val granted = results.any { it == PackageManager.PERMISSION_GRANTED }
@@ -592,12 +621,7 @@ class MainActivity : Activity() {
 
     @Deprecated("Старый способ выбора файла: WebView отдаёт файлы только через него")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        val cb = fileCallback
-        if (requestCode == REQ_FILE && cb != null) {
-            cb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
-            fileCallback = null
-            return
-        }
+        if (photos.onResult(requestCode, resultCode, data)) return
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
     }
@@ -644,6 +668,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(autoRetry)
+        handler.removeCallbacks(signOutTimeout)
         web.destroy()
         super.onDestroy()
     }
@@ -653,6 +678,14 @@ class MainActivity : Activity() {
         private const val REQ_CAMERA = 2
         private const val REQ_NOTIFY = 3
         private const val REQ_LOCATION = 4
+        private const val REQ_PHOTO_CAMERA = 5
+
+        /** Выход как кнопкой «Выйти» на сайте (NextAuth): берём токен и отправляем POST; ответ сайта не важен. */
+        private const val SIGNOUT_JS = "(function(){var d=function(){try{ArgedaApp.signedOut()}catch(e){}};" +
+            "fetch('/api/auth/csrf',{credentials:'include'}).then(function(r){return r.json()}).then(function(j){" +
+            "return fetch('/api/auth/signout',{method:'POST',credentials:'include'," +
+            "headers:{'Content-Type':'application/x-www-form-urlencoded'}," +
+            "body:'csrfToken='+encodeURIComponent((j&&j.csrfToken)||'')+'&json=true'})}).then(d,d)})()"
 
         /** Коды «сервер лежит»: хостинг показывает свою заглушку, а мы — свой экран. */
         private val SERVER_DOWN = setOf(502, 503, 504, 521, 522, 523)

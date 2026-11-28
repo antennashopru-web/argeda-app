@@ -19,8 +19,31 @@ android {
         applicationId 'ru.argeda.design'
         minSdk 26
         targetSdk 35
-        versionCode 25
-        versionName '1.24'
+        versionCode 26
+        versionName '1.25'
+    }
+
+    // Две сборки из одного кода: live — магазин argeda.ru (как всегда), kopiya — «ARGEDA Тест» на копии сайта
+    // kopiya.argeda.ru: свой пакет (ставится рядом с настоящей), оранжевая иконка и метка «ТЕСТ», свой ключ обновлений.
+    flavorDimensions = ['site']
+    productFlavors {
+        live {
+            dimension 'site'
+            buildConfigField 'String', 'API_BASE', '"https://argeda.ru/api/app/v1"'
+            buildConfigField 'String', 'SITE_BASE', '"https://argeda.ru/"'
+            buildConfigField 'String', 'UPDATE_KEY', '"argeda"'
+            buildConfigField 'boolean', 'TEST_SITE', 'false'
+            manifestPlaceholders = [siteHost: 'argeda.ru', siteHostWww: 'www.argeda.ru']
+        }
+        kopiya {
+            dimension 'site'
+            applicationIdSuffix '.kopiya'
+            buildConfigField 'String', 'API_BASE', '"https://kopiya.argeda.ru/api/app/v1"'
+            buildConfigField 'String', 'SITE_BASE', '"https://kopiya.argeda.ru/"'
+            buildConfigField 'String', 'UPDATE_KEY', '"argeda-test"'
+            buildConfigField 'boolean', 'TEST_SITE', 'true'
+            manifestPlaceholders = [siteHost: 'kopiya.argeda.ru', siteHostWww: 'kopiya.argeda.ru']
+        }
     }
 
     buildFeatures {
@@ -57,8 +80,12 @@ android {
     }
 
     lint {
-        // Старые предупреждения SDK не должны останавливать сборку релиза
-        abortOnError false
+        // Проверка кода в сборке (GitHub Actions, шаг «Проверка кода»): ошибки останавливают сборку,
+        // предупреждения только показываются в отчёте
+        abortOnError true
+        warningsAsErrors false
+        checkReleaseBuilds true
+        htmlReport true
     }
 }
 

@@ -1,5 +1,5 @@
 # Сборка и подпись APK ARGEDA в GitHub Actions.
-# Каждый push в main (или запуск вручную) собирает покупательское приложение и четыре кабинета,
+# Каждый push в main (или запуск вручную) проверяет код (lint), собирает покупательское приложение, «ARGEDA Тест», четыре кабинета и Песочницу,
 # подписывает их ключом из секретов репозитория и выкладывает в Releases вместе с version.json.
 # Приложения читают version.json и качают APK по ссылкам releases/latest/download/… — сервер не нужен.
 # Ключ: создаётся workflow «Создать ключ подписи» (klyuch.yml) и лежит зашифрованным в signing/, пароль — секрет SIGNING_PASSWORD.
@@ -115,10 +115,33 @@ jobs:
           fi
           echo "Релиза $TAG ещё нет — собираем"
 
-      - name: Покупательское приложение
+      # Стандартная проверка Android (lint): ошибка в коде останавливает сборку до выхода версии,
+      # предупреждения — в отчёте (артефакт lint-otchety у запуска)
+      - name: Проверка кода (lint)
         run: |
           cd "$BUYER" && chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon lintLiveRelease lintKopiyaRelease
+          cd "$GITHUB_WORKSPACE/$CABINETS" && chmod +x gradlew
+          ./gradlew --no-daemon lintSellerRelease lintPvzRelease lintCourierRelease lintAdminRelease lintSandboxRelease
+          cd "$GITHUB_WORKSPACE"
+          for f in "$BUYER"/app/build/reports/lint-results-*.txt "$CABINETS"/app/build/reports/lint-results-*.txt; do
+            echo "$(basename "$f"): $(tail -1 "$f")"
+          done
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: lint-otchety
+          path: |
+            ${{ env.BUYER }}/app/build/reports/lint-results-*
+            ${{ env.CABINETS }}/app/build/reports/lint-results-*
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Покупательское приложение и «ARGEDA Тест»
+        run: |
+          cd "$BUYER" && chmod +x gradlew
+          ./gradlew --no-daemon assembleLiveRelease assembleKopiyaRelease
 
       - name: Кабинеты (продавец, пункт, курьер, админ) и Песочница
         run: |
@@ -139,7 +162,8 @@ jobs:
           mkdir -p out
           # Подписанный файл, а без ключа — неподписанный (app-release-unsigned.apk)
           pick() { f=$(ls "$1"/*.apk | grep -v unsigned | head -1); [ -n "$f" ] || f=$(ls "$1"/*.apk | head -1); echo "$f"; }
-          cp "$(pick "$BUYER/app/build/outputs/apk/release")" out/argeda.apk
+          cp "$(pick "$BUYER/app/build/outputs/apk/live/release")" out/argeda.apk
+          cp "$(pick "$BUYER/app/build/outputs/apk/kopiya/release")" out/argeda-test.apk
           for cab in seller pvz courier admin sandbox; do
             cp "$(pick "$CABINETS/app/build/outputs/apk/$cab/release")" "out/argeda-$cab.apk"
           done
@@ -155,6 +179,7 @@ jobs:
           cat > out/version.json <<JSON
           {
             "argeda":  { "code": $BUYER_CODE, "name": "$BUYER_VER", "min": $BMIN, "url": "$D/argeda.apk" },
+            "argeda-test": { "code": $BUYER_CODE, "name": "$BUYER_VER", "min": $BMIN, "url": "$D/argeda-test.apk" },
             "seller":  { "code": $CAB_CODE, "name": "$CAB_VER", "min": $CMIN, "url": "$D/argeda-seller.apk" },
             "pvz":     { "code": $CAB_CODE, "name": "$CAB_VER", "min": $CMIN, "url": "$D/argeda-pvz.apk" },
             "courier": { "code": $CAB_CODE, "name": "$CAB_VER", "min": $CMIN, "url": "$D/argeda-courier.apk" },
@@ -184,6 +209,7 @@ jobs:
             | Файл | Версия | Код |
             |---|---|---|
             | argeda.apk — покупательское | ${{ steps.ver.outputs.buyer }} | ${{ steps.ver.outputs.buyer_code }} |
+            | argeda-test.apk — «ARGEDA Тест»: покупательское на копии сайта kopiya.argeda.ru | ${{ steps.ver.outputs.buyer }} | ${{ steps.ver.outputs.buyer_code }} |
             | argeda-seller.apk, argeda-pvz.apk, argeda-courier.apk, argeda-admin.apk — кабинеты | ${{ steps.ver.outputs.cab }} | ${{ steps.ver.outputs.cab_code }} |
             | argeda-sandbox.apk — Песочница: покупатель и все кабинеты на копии сайта kopiya.argeda.ru | ${{ steps.ver.outputs.cab }} | ${{ steps.ver.outputs.cab_code }} |
 

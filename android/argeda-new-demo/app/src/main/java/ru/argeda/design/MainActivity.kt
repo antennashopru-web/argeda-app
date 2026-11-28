@@ -1,9 +1,11 @@
 package ru.argeda.design
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
@@ -35,7 +37,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private var density = 1f
     private var topInset = 0
-    private var fileCallback: ValueCallback<Array<Uri>?>? = null
+    private val photos = PhotoPicker(this, REQ_FILE, REQ_PHOTO_CAMERA)
     private var pendingJs: String? = null
     private var pageReady = false
     private var net: Net? = null
@@ -45,6 +47,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedState: Bundle?) {
         super.onCreate(savedState)
+        // Вылеты записываем и при следующем запуске отправляем на сервер (см. CrashLog)
+        CrashLog.install(this, BuildConfig.UPDATE_KEY, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+        CrashLog.sendPending(this, BuildConfig.API_BASE + "/crash")
         setContentView(R.layout.main)
         density = resources.displayMetrics.density
         web = view(R.id.web)
@@ -62,11 +67,13 @@ class MainActivity : Activity() {
         if (state == null || web.restoreState(state) == null) web.loadUrl(START)
         handleDeepLink(intent)
         checkUpdate(false)
+        OrderWatch.schedule(this) // уведомления о заказах, если человек вошёл
     }
 
     private fun checkUpdate(manual: Boolean) {
-        if (manual) Updater.checkNow(this, VERSIONS, "argeda", BuildConfig.VERSION_CODE)
-        else Updater.checkQuietly(this, VERSIONS, "argeda", BuildConfig.VERSION_CODE)
+        // Ключ в version.json: argeda — магазин, argeda-test — тестовая ARGEDA на копии сайта
+        if (manual) Updater.checkNow(this, VERSIONS, BuildConfig.UPDATE_KEY, BuildConfig.VERSION_CODE)
+        else Updater.checkQuietly(this, VERSIONS, BuildConfig.UPDATE_KEY, BuildConfig.VERSION_CODE)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -144,21 +151,11 @@ class MainActivity : Activity() {
             }
         }
 
-        // Поиск по фото: снимок или файл из галереи
+        // Поиск по фото: сразу снять камерой или выбрать из галереи
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
                 view: WebView, callback: ValueCallback<Array<Uri>?>, params: FileChooserParams
-            ): Boolean {
-                fileCallback?.onReceiveValue(null)
-                fileCallback = callback
-                return try {
-                    startActivityForResult(params.createIntent(), REQ_FILE)
-                    true
-                } catch (e: ActivityNotFoundException) {
-                    fileCallback = null
-                    false
-                }
-            }
+            ): Boolean = photos.open(callback, params)
         }
     }
 
@@ -242,6 +239,30 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun isOnline(): Boolean = net?.isOnline ?: true
 
+        // Адрес сервера: магазин argeda.ru, а в тестовой ARGEDA — копия сайта kopiya.argeda.ru
+        @JavascriptInterface
+        fun apiBase(): String = BuildConfig.API_BASE
+
+        @JavascriptInterface
+        fun siteBase(): String = BuildConfig.SITE_BASE
+
+        /** Тестовая ARGEDA (копия сайта): страница рисует оранжевую метку «ТЕСТ». */
+        @JavascriptInterface
+        fun testSite(): Boolean = BuildConfig.TEST_SITE
+
+        // Вошли (token) или вышли (пусто): включаем или выключаем уведомления о заказах
+        @JavascriptInterface
+        fun setSession(token: String?) {
+            OrderWatch.setSession(this@MainActivity, token)
+            if (!token.isNullOrEmpty()) runOnUiThread { askNotifications() }
+        }
+
+        // Страница загрузила свежие заказы: о том, что уже видно, уведомлять не нужно
+        @JavascriptInterface
+        fun ordersSeen(json: String?) {
+            OrderWatch.seen(this@MainActivity, json)
+        }
+
         @JavascriptInterface
         fun share(text: String?) {
             runOnUiThread {
@@ -249,6 +270,24 @@ class MainActivity : Activity() {
                 startActivity(Intent.createChooser(send, null))
             }
         }
+    }
+
+    /** Android 13+: разрешение на уведомления спрашиваем один раз, когда человек вошёл (до входа уведомлять не о чем). */
+    private fun askNotifications() {
+        if (Build.VERSION.SDK_INT < 33) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val p = getSharedPreferences("argeda_ver", MODE_PRIVATE)
+        if (p.getBoolean("asked_notify", false)) return
+        p.edit().putBoolean("asked_notify", true).apply()
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFY)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, results: IntArray) {
+        if (requestCode == REQ_PHOTO_CAMERA) {
+            photos.onPermission(results.isNotEmpty() && results[0] == PackageManager.PERMISSION_GRANTED)
+            return
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, results)
     }
 
     private fun phoneIsNight(): Boolean =
@@ -337,12 +376,7 @@ class MainActivity : Activity() {
 
     @Deprecated("Старый способ выбора файла: WebView отдаёт файлы только через него")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        val cb = fileCallback
-        if (requestCode == REQ_FILE && cb != null) {
-            cb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
-            fileCallback = null
-            return
-        }
+        if (photos.onResult(requestCode, resultCode, data)) return
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
     }
@@ -400,6 +434,8 @@ class MainActivity : Activity() {
         private const val HOST = "appassets.androidplatform.net"
         private const val START = "https://$HOST/index.html"
         private const val REQ_FILE = 1
+        private const val REQ_NOTIFY = 2
+        private const val REQ_PHOTO_CAMERA = 3
 
         // Файл версий — в последнем релизе GitHub (github.com/antennashopru-web/argeda-app/releases); раз в 4 часа при запуске, по кнопке в настройках — сразу
         private const val VERSIONS = "https://github.com/antennashopru-web/argeda-app/releases/latest/download/version.json"

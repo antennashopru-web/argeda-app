@@ -23,19 +23,29 @@ import java.util.Locale
  */
 internal object Downloads {
 
-    fun fromUrl(c: Context, url: String, userAgent: String?, disposition: String?, mime: String?) {
-        val name = URLUtil.guessFileName(url, disposition, mime)
-        val r = DownloadManager.Request(Uri.parse(url))
-            .setMimeType(mime)
-            .setTitle(name)
-            .addRequestHeader("User-Agent", userAgent)
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
-        val cookie = CookieManager.getInstance().getCookie(url)
-        if (cookie != null) r.addRequestHeader("Cookie", cookie)
-        val dm = c.getSystemService(DownloadManager::class.java) ?: return
-        dm.enqueue(r)
-        Toast.makeText(c, R.string.download_started, Toast.LENGTH_SHORT).show()
+    /** Ставит файл в «Загрузки» телефона. false — не вышло (служба «Загрузки» выключена, ссылка не http/https): отдать браузеру. */
+    fun fromUrl(c: Context, url: String, userAgent: String?, disposition: String?, mime: String?): Boolean {
+        val uri = Uri.parse(url)
+        val scheme = uri.scheme?.lowercase(Locale.ROOT)
+        if (scheme != "https" && scheme != "http") return false
+        return try {
+            val name = URLUtil.guessFileName(url, disposition, mime)
+            val r = DownloadManager.Request(uri)
+                .setMimeType(mime)
+                .setTitle(name)
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+            if (!userAgent.isNullOrEmpty()) r.addRequestHeader("User-Agent", userAgent)
+            val cookie = CookieManager.getInstance().getCookie(url)
+            if (cookie != null) r.addRequestHeader("Cookie", cookie)
+            val dm = c.getSystemService(DownloadManager::class.java) ?: return false
+            dm.enqueue(r)
+            Toast.makeText(c, R.string.download_started, Toast.LENGTH_SHORT).show()
+            true
+        } catch (e: RuntimeException) {
+            // IllegalArgumentException / IllegalStateException / SecurityException: «Загрузки» выключены или папки нет
+            false
+        }
     }
 
     /** JavaScript, который скачивает blob: и отдаёт его в приложение через ArgedaSeller.saveBlob. */
@@ -60,7 +70,11 @@ internal object Downloads {
         v.put(MediaStore.Downloads.DISPLAY_NAME, name)
         v.put(MediaStore.Downloads.MIME_TYPE, if (mime.isNullOrEmpty()) "application/octet-stream" else mime)
         v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-        val uri = c.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: return false
+        val uri = try {
+            c.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)
+        } catch (e: RuntimeException) {
+            null
+        } ?: return false
         return try {
             val out = c.contentResolver.openOutputStream(uri) ?: return false
             out.use { it.write(Base64.decode(base64, Base64.DEFAULT)) }
@@ -68,8 +82,12 @@ internal object Downloads {
         } catch (e: IOException) {
             c.contentResolver.delete(uri, null, null)
             false
-        } catch (e: IllegalArgumentException) {
-            c.contentResolver.delete(uri, null, null)
+        } catch (e: RuntimeException) {
+            // неверный base64 или память недоступна
+            try {
+                c.contentResolver.delete(uri, null, null)
+            } catch (ignored: RuntimeException) {
+            }
             false
         }
     }
