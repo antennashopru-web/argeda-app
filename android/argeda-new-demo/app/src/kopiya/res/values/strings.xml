@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Тестовая ARGEDA на копии сайта kopiya.argeda.ru: своё имя, чтобы не спутать с магазином -->
+<resources>
+    <string name="app_name">ARGEDA Тест</string>
+</resources>

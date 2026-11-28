@@ -11,6 +11,9 @@
     <string name="download_started">Файл сохраняется в «Загрузки»</string>
     <string name="download_saved">Файл сохранён в «Загрузки»</string>
     <string name="download_failed">Не удалось сохранить файл</string>
+    <string name="download_in_browser">Не получилось сохранить файл здесь — открываю его в браузере</string>
+    <string name="photo_pick">Снять камерой или выбрать файл</string>
+    <string name="signed_out">Вы вышли из аккаунта</string>
     <string name="camera_denied">Без разрешения на камеру фото и сканер работать не будут</string>
     <string name="location_denied">Без разрешения на геолокацию карта не покажет, где вы</string>
     <string name="not_member_title">Этот аккаунт не для этого кабинета</string>

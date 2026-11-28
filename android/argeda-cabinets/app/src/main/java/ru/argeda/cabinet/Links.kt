@@ -17,8 +17,8 @@ internal object Links {
     val HOME = ROOT + (if (ROOT.endsWith("/")) "" else "/") + "?utm_source=" + BuildConfig.CABINET + "_app"
     /** Что нового в кабинете: счётчики для уведомлений. Описание в docs/cabinet-apps.md. */
     val BADGE = "$BASE/api/app/badge?cabinet=" + BuildConfig.CABINET
-    /** Выход из аккаунта: нужен, если вошли не тем аккаунтом и сайт увёл на /account. */
-    val SIGNOUT = "$BASE/api/auth/signout"
+    /** Куда отправлять отчёты о вылетах (CrashLog): один адрес на все приложения, в Песочнице — копия сайта. */
+    val CRASH = "https://" + (if (BuildConfig.SANDBOX) KOPIYA_HOST else SITE) + "/api/app/v1/crash"
 
     /**
      * Сайты, которые открываются внутри кабинета. Только свои: магазин и кабинеты. Остальные поддомены argeda.ru

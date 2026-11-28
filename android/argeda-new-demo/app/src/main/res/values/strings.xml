@@ -2,6 +2,14 @@
 <resources>
     <string name="app_name">ARGEDA</string>
     <string name="no_app">Не нашлось приложения, чтобы это открыть</string>
+    <string name="photo_pick">Снять камерой или выбрать фото</string>
+
+    <!-- Уведомления о заказах -->
+    <string name="ch_orders">Заказы</string>
+    <string name="order_title">Заказ %1$s: %2$s</string>
+    <string name="order_ready">Можно забирать. Нажмите, чтобы открыть заказ и код получения</string>
+    <string name="order_cancelled">Нажмите, чтобы посмотреть подробности</string>
+    <string name="order_changed">Нажмите, чтобы открыть заказ</string>
 
     <!-- Автообновление -->
     <string name="upd_title">Новая версия %1$s</string>

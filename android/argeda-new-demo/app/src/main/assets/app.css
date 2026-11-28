@@ -563,3 +563,8 @@ img.broken { visibility: hidden; }
 .rbar em { min-width: 26px; }
 .menu .seg button, .menu .seg button + button { width: auto; padding: 0; border-top: 0; justify-content: center; text-align: center; font: 600 14px 'Manrope'; gap: 0; }
 .menu .srow.col { display: block; }
+
+/* «ARGEDA Тест» на копии сайта: оранжевая метка сверху, чтобы не спутать с магазином */
+html.kopiya body::after { content: 'ТЕСТ · kopiya.argeda.ru'; position: fixed; top: var(--top, 0px); left: 50%; transform: translateX(-50%);
+  background: #F07C1B; color: #fff; font: 700 10px/1.6 Manrope, sans-serif; letter-spacing: .04em; padding: 1px 10px;
+  border-radius: 0 0 8px 8px; z-index: 9999; pointer-events: none; }

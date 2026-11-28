@@ -4,8 +4,11 @@
 // открывались главная, разделы, товары, избранное и заказы; плашка «Нет связи» уходит сама, когда сеть вернулась.
 
 const A = window.Android || null;   // мост с Android; в обычном браузере его нет
-const API = 'https://argeda.ru/api/app/v1';
-const SITE = 'https://argeda.ru/';
+// Адреса сервера даёт приложение: магазин argeda.ru, а в «ARGEDA Тест» — копия сайта kopiya.argeda.ru
+const bridgeStr = f => { try { return A && A[f] ? String(A[f]() || '') : ''; } catch (e) { return ''; } };
+const API = bridgeStr('apiBase') || 'https://argeda.ru/api/app/v1';
+const SITE = bridgeStr('siteBase') || 'https://argeda.ru/';
+const TEST_SITE = (() => { try { return !!(A && A.testSite && A.testSite()); } catch (e) { return false; } })();
 // Версия берётся из самого APK (build.gradle → versionName), чтобы надпись в настройках не отставала
 const VERSION = (A && typeof A.version === 'function' && A.version()) || '1.22';
 const TEST_BUILD = false;  // боевая сборка: заказы уходят в магазин, демо-оценок и тестового режима нет. true — только для сборки разработчика
@@ -30,7 +33,15 @@ const old = load('argeda.app.v1') || {};
 const S = Object.assign({ cart: [], fav: [], snap: {}, orders: [], delivery: 'pickup', courierAddr: '', phone: old.phone || '', name: '', email: '', model: old.model || '', token: '', user: null, test: TEST_BUILD, payKey: '', hist: [], theme: 'auto', point: '', unsel: [], vibro: true, pay: 'auto', pendFav: [] }, load(KEY) || {});
 if (!TEST_BUILD) S.test = false;
 const ui = { catTab: 'goods', prob: 'battery', svc: null, day: 0, time: null, install: {}, query: '', sort: 'popular', gallery: 0, descOpen: false, flt: { model: false, today: false, pmin: '', pmax: '', brand: [] }, searchTab: 'all', fltCtx: '' };
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* без хранилища работаем в памяти */ } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* без хранилища работаем в памяти */ } syncSession(); }
+// Вход для уведомлений о заказах: приложение само спрашивает этапы заказов раз в 15 минут (OrderWatch)
+var sentToken = null;
+function syncSession() {
+  const t = S.token || '';
+  if (t === sentToken) return;
+  sentToken = t;
+  try { if (A && A.setSession) A.setSession(t); } catch (e) { /* старая версия приложения */ }
+}
 
 // ---------- Утилиты ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -158,6 +169,8 @@ function need(key, path, ttl, persist) {
     api(path).then(d => {
       MEM[key] = { data: d, at: Date.now() }; delete ERR[key];
       if (persist) { DISK[key] = { data: d, at: Date.now() }; saveDisk(); }
+      // Свежие заказы на экране — приложению не нужно уведомлять о том, что человек уже видит
+      if (key === 'my-orders') { try { if (A && A.ordersSeen) A.ordersSeen(JSON.stringify(d)); } catch (e) { /* без уведомлений */ } }
     }).catch(e => { ERR[key] = { e, at: Date.now() }; })
       .finally(() => { LOADING.delete(key); if (used.has(key)) refresh(); });
   }
@@ -1779,8 +1792,10 @@ document.addEventListener('click', e => {
   fn(el.dataset.x || '', el);
 });
 
-// Обновления проверяет само приложение (Updater.java по argeda.ru/app/version.json): в браузере проверять нечего
+// Обновления проверяет само приложение (Updater.kt по version.json из последнего релиза GitHub): в браузере проверять нечего
 
+if (TEST_SITE) document.documentElement.classList.add('kopiya');
+syncSession();
 render();
 showNet();
 if (!NET.online) netPing();

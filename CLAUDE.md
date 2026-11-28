@@ -4,7 +4,7 @@
 
 ## Обновления приложений (обязательно для каждого приложения ARGEDA)
 
-Любое Android-приложение ARGEDA (покупательское, кабинеты, Песочница, ARGEDA TV и будущие) обновляется по одной схеме.
+Любое Android-приложение ARGEDA (покупательское, «ARGEDA Тест», кабинеты, Песочница, ARGEDA TV и будущие) обновляется по одной схеме.
 Код-образец: `android/argeda-new-demo/app/src/main/java/ru/argeda/design/Updater.kt` + `UpdateReceiver.kt`,
 описание — `docs/avtoobnovlenie.md`.
 
@@ -31,4 +31,5 @@
   классами. Эти настройки не убирать — сборка проверяет, что в APK нет `LambdaMetafactory`.
 - Всё, что приходит из JavaScript в мост (`@JavascriptInterface`), объявлять `String?`: страница может прислать null.
 - Сборка и релиз: push в `main` → GitHub Actions (`.github/workflows/android.yml`) → Releases. PR сливает только Артак.
+- Отчёты о вылетах — `CrashLog.kt` (в каждом приложении), проверка кода — шаг lint в Actions: ошибки lint не оставлять.
 - Пароли и ключи в репозиторий и в чат не писать.

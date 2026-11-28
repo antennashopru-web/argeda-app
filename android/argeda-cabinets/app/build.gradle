@@ -20,8 +20,8 @@ android {
     defaultConfig {
         minSdk 29
         targetSdk 35
-        versionCode 11
-        versionName '1.10'
+        versionCode 12
+        versionName '1.11'
         // Песочница — отдельная сборка (см. sandbox ниже); у живых кабинетов выключено
         buildConfigField 'boolean', 'SANDBOX', 'false'
     }
@@ -107,6 +107,15 @@ android {
             buildConfigField 'boolean', 'SANDBOX', 'true'
             resValue 'string', 'app_name', 'ARGEDA Песочница'
         }
+    }
+
+    lint {
+        // Проверка кода в сборке (GitHub Actions, шаг «Проверка кода»): ошибки останавливают сборку,
+        // предупреждения только показываются в отчёте
+        abortOnError true
+        warningsAsErrors false
+        checkReleaseBuilds true
+        htmlReport true
     }
 
     compileOptions {
