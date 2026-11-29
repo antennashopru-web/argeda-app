@@ -27,8 +27,8 @@ const BLUE = 'var(--blue)', SKY = '#7FD3F2', INK = 'var(--ink)', GREEN = 'var(--
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 // ---------- Состояние (хранится на телефоне) ----------
-// Демо-режим: только в «ARGEDA Тест» — там есть demo.js с выдуманными товарами, услугами, квартирами и гостиницами.
-// В боевой ARGEDA файла demo.js нет, и DEMO всегда false. Выключается в Настройках тестовой сборки
+// Демо-режим: demo.js с выдуманными товарами, услугами, квартирами и гостиницами (src/demo/assets).
+// Есть в «ARGEDA Тест» и, пока идёт тестирование, в обычной ARGEDA (demoInLive в build.gradle). Выключается в Настройках
 const HAS_DEMO = !!window.ARGEDA_DEMO;
 const DEMO = HAS_DEMO && (() => { try { return localStorage.getItem('argeda.demo.off') !== '1'; } catch (e) { return true; } })();
 // Данные демо и настоящие живут отдельно: переключение не смешивает заказы и сохранённый каталог
@@ -914,7 +914,7 @@ const VERTS = [
 const vertOn = id => { const v = VERTS.find(x => x.id === id); return !!v && (v.always || !!cfg().features[id]); };
 const verts = () => VERTS.filter(v => vertOn(v.id));
 const vertTiles = (skip = '') => `<div class="verts">${verts().filter(v => v.id !== skip).map(v => `<button class="vt tap" data-a="${v.act}" data-x="${esc(v.x)}" style="background:${v.bg}"><span class="vic">${ic(v.icon, '#fff', 22)}</span><b>${esc(v.name)}</b><small>${esc(v.sub)}</small></button>`).join('')}</div>`;
-const demoLine = () => DEMO ? '<div class="testline demo"><b>Демо-режим.</b> Всё выдумано для проверки, заказы и заявки никуда не уходят.</div>' : '';
+const demoLine = () => DEMO ? '<div class="testline demo"><b>Демо-режим.</b> Всё выдумано для тестирования, заказы и заявки никуда не уходят.</div>' : '';
 const expressOn = () => vertOn('express');
 const isExpress = p => !!(p && p.express && expressOn());
 const foodRoot = () => cats().find(c => !c.parent_id && /продукт/i.test(c.name));
@@ -1615,7 +1615,7 @@ ${h.description ? `<div class="kicker" style="margin-top:20px">Об отеле</
       html: `<div class="scr light nodock">${header('Настройки')}
 ${grp('Пункт и доставка', nav('pin', 'Пункты выдачи', 'pickup', '', '', short(curPoint().address).replace(/^ул\.\s*/, '')))}
 <div class="gtitle">Приложение</div><div class="card menu glist">${themeSeg}${tgl('bell', 'Вибрация', 'Отклик на важные события', S.vibro !== false, 'vibro')}</div>
-${HAS_DEMO ? `<div class="gtitle">ARGEDA Тест</div><div class="card menu glist">${tgl('gift', 'Демо-данные', DEMO ? 'Товары, услуги, квартиры и гостиницы — выдуманные' : 'Выключены: данные с копии сайта', DEMO, 'demoMode')}${DEMO ? nav('trash', 'Стереть демо-заказы', 'demoReset', '', 'Заказы, записи и брони демо-режима') : ''}</div>` : ''}
+${HAS_DEMO ? `<div class="gtitle">Тестирование</div><div class="card menu glist">${tgl('gift', 'Демо-данные', DEMO ? 'Товары, услуги, квартиры и гостиницы — выдуманные' : 'Выключены: данные с копии сайта', DEMO, 'demoMode')}${DEMO ? nav('trash', 'Стереть демо-заказы', 'demoReset', '', 'Заказы, записи и брони демо-режима') : ''}</div>` : ''}
 ${TEST_BUILD ? `<div class="gtitle">Тестовая сборка</div><div class="card menu glist">${tgl('shield', 'Тестовый режим', 'Заказы с пометкой «тест», в магазин не уходят', S.test, 'testMode')}</div>` : ''}
 <div style="margin:22px 20px 0">${S.user ? `<button class="btn outline" data-a="logout">Выйти из профиля</button>` : `<button class="btn dark" data-a="login">Войти как на сайте</button>`}</div>
 ${S.user ? `<div style="margin:12px 20px 0"><button class="btn outline danger" data-a="delAccount">${ic('trash', CORAL, 18)}Удалить аккаунт</button></div>` : ''}
