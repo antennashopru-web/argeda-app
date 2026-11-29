@@ -813,17 +813,27 @@ function bannerHtml(b) {
   const deco = b.img ? '' : `<span class="wm">${PETAL_SVG(150)}</span><span class="pin">${ic('pin', '#fff', 30)}</span>`;
   return `<button class="promo tap" data-a="banner" data-x="${esc(b.key)}" style="${bg}">${deco}<span class="pill glass">${esc(b.kicker)}</span><div class="h">${esc(b.h)}</div><div class="p">${esc(b.p)}</div></button>`;
 }
-const CAT_ICONS = [['пульт', 'remote', 'c-blue', BLUE], ['диспле', 'phone-dev', 'c-violet', VIOLET], ['аккумул', 'battery', 'c-green', GREEN], ['запчаст', 'chip', 'c-blue', BLUE],
-  ['заряд', 'zap', 'c-coral', CORAL], ['кабел', 'zap', 'c-coral', CORAL], ['аксессуар', 'shield', 'c-violet', VIOLET], ['инструмент', 'wrench', 'c-green', GREEN],
-  ['бытов', 'home', 'c-coral', CORAL], ['аудио', 'remote', 'c-violet', VIOLET], ['компьют', 'card', 'c-blue', BLUE], ['электрик', 'zap', 'c-blue', BLUE],
-  ['электрон', 'phone-dev', 'c-violet', VIOLET], ['безопас', 'shield', 'c-blue', BLUE], ['климат', 'drop', 'c-blue', BLUE], ['для дома', 'home', 'c-green', GREEN],
-  ['продукт', 'gift', 'c-coral', CORAL], ['чай', 'gift', 'c-coral', CORAL], ['спорт', 'route', 'c-green', GREEN], ['строит', 'wrench', 'c-coral', CORAL],
-  ['сад', 'drop', 'c-green', GREEN], ['авто', 'truck', 'c-violet', VIOLET], ['детств', 'gift', 'c-violet', VIOLET], ['оборуд', 'store', 'c-blue', BLUE], ['распрод', 'gift', 'c-coral', CORAL]];
+// Значок категории: [ключ в названии, запасной значок, фон, цвет, объёмная картинка img/3d/<имя>.webp]
+const CAT_ICONS = [['пульт', 'remote', 'c-blue', BLUE, 'c-remote'], ['антенн', 'remote', 'c-blue', BLUE, 'c-tv'], ['тв', 'remote', 'c-blue', BLUE, 'c-tv'],
+  ['телевиз', 'remote', 'c-blue', BLUE, 'c-tv'], ['спутник', 'dish', 'c-blue', BLUE, 'c-sat'], ['триколор', 'dish', 'c-blue', BLUE, 'c-sat'],
+  ['диспле', 'phone-dev', 'c-violet', VIOLET, 'c-display'], ['экран', 'phone-dev', 'c-violet', VIOLET, 'c-display'], ['аккумул', 'battery', 'c-green', GREEN, 'c-battery'],
+  ['запчаст', 'chip', 'c-blue', BLUE, 'c-parts'], ['заряд', 'zap', 'c-coral', CORAL, 'c-charger'], ['кабел', 'zap', 'c-coral', CORAL, 'c-charger'],
+  ['аксессуар', 'shield', 'c-violet', VIOLET, 'c-access'], ['наушник', 'shield', 'c-violet', VIOLET, 'c-access'], ['инструмент', 'wrench', 'c-green', GREEN, 'c-tools'],
+  ['бытов', 'home', 'c-coral', CORAL, 'c-home'], ['аудио', 'remote', 'c-violet', VIOLET, 'c-audio'], ['колонк', 'remote', 'c-violet', VIOLET, 'c-audio'],
+  ['компьют', 'card', 'c-blue', BLUE, 'c-pc'], ['ноутбук', 'card', 'c-blue', BLUE, 'c-pc'], ['электрик', 'zap', 'c-blue', BLUE, 'c-electric'],
+  ['электрон', 'phone-dev', 'c-violet', VIOLET, 'c-phone'], ['смартфон', 'phone-dev', 'c-violet', VIOLET, 'c-phone'], ['телефон', 'phone-dev', 'c-violet', VIOLET, 'c-phone'],
+  ['безопас', 'shield', 'c-blue', BLUE, 'c-security'], ['видеонаб', 'camera', 'c-blue', BLUE, 'c-security'], ['климат', 'drop', 'c-blue', BLUE, 'c-climate'],
+  ['для дома', 'home', 'c-green', GREEN, 'c-home'], ['продукт', 'gift', 'c-coral', CORAL, 'c-food'], ['чай', 'gift', 'c-coral', CORAL, 'c-tea'],
+  ['спорт', 'route', 'c-green', GREEN, 'c-sport'], ['строит', 'wrench', 'c-coral', CORAL, 'c-build'], ['ремонт', 'wrench', 'c-coral', CORAL, 'c-build'],
+  ['сад', 'drop', 'c-green', GREEN, 'c-garden'], ['авто', 'truck', 'c-violet', VIOLET, 'c-auto'], ['детств', 'gift', 'c-violet', VIOLET, 'c-kids'],
+  ['детск', 'gift', 'c-violet', VIOLET, 'c-kids'], ['оборуд', 'store', 'c-blue', BLUE, 'c-equip'], ['распрод', 'gift', 'c-coral', CORAL, 'c-sale'], ['акци', 'gift', 'c-coral', CORAL, 'c-sale']];
 function catIcon(name) {
   const n = String(name).toLowerCase();
   const hit = CAT_ICONS.find(([k]) => n.includes(k));
-  return hit ? hit.slice(1) : ['grid', 'c-blue', BLUE];
+  return hit ? hit.slice(1) : ['grid', 'c-blue', BLUE, 'c-grid'];
 }
+// Объёмная картинка категории; если файла нет — обычный значок
+const pic3d = (name, i, col, size) => name ? `<img class="i3d" src="img/3d/${name}.webp" alt="" loading="lazy" onerror="this.outerHTML=this.dataset.f" data-f="${esc(ic(i, col, size))}">` : ic(i, col, size);
 const count = n => n.toLocaleString('ru-RU') + ' ' + plural(n, 'товар', 'товара', 'товаров');
 // «среди 35 421 товара», «среди 35 427 товаров»
 const countGen = n => n.toLocaleString('ru-RU') + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'товара' : 'товаров');
@@ -881,11 +891,13 @@ const searchFltKey = () => ui.sort + (filtersOn() ? '|' + (ui.flt.today ? 1 : 0)
 const searchFltCount = () => filtersOn() ? (ui.flt.today ? 1 : 0) + (+ui.flt.pmin > 0 || +ui.flt.pmax > 0 ? 1 : 0) + (ui.flt.brand.length ? 1 : 0) : 0;
 // В плитке раздела — фото самого популярного товара: узнаётся быстрее значка
 function catThumb(c) {
+  const [i0, , c0, p0] = catIcon(c.name);
+  if (p0 !== 'c-grid') return `<span class="c3d">${pic3d(p0, i0, c0, 30)}</span>`;
   const d = need('ci:' + c.id, `/catalog/products?category=${encodeURIComponent(c.id)}&limit=1`, DAY, true);
   const p = d && d.items && d.items[0];
   if (p && p.image) return `<span class="ph">${img(p.image)}</span>`;
-  const [i, cl, col] = catIcon(c.name);
-  return `<span class="sq ${cl}">${ic(i, col, 22)}</span>`;
+  const [i, cl, col, p3] = catIcon(c.name);
+  return `<span class="sq ${cl}">${pic3d(p3, i, col, 22)}</span>`;
 }
 const PROBS = [
   { id: 'screen', icon: 'crack', c: 'c-violet', col: VIOLET, n: 'Разбит экран' }, { id: 'battery', icon: 'battery', c: 'c-green', col: GREEN, n: 'Быстро садится' },
@@ -904,16 +916,16 @@ if (typeof ICONS !== 'undefined') {
   ICONS.star = ICONS.star || '<path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/>';
 }
 const VERTS = [
-  { id: 'goods', name: 'Товары', sub: 'Электроника и ТВ', icon: 'bag', bg: 'linear-gradient(135deg,#2C7BEA,#0E2A47)', act: 'nav', x: 'catalog', always: true },
-  { id: 'services', name: 'Услуги', sub: 'Мастера рядом', icon: 'wrench', bg: 'linear-gradient(135deg,#7C5CFF,#3A1FA8)', act: 'nav', x: 'services', always: true },
-  { id: 'food', name: 'Продукты', sub: 'Свежее к столу', icon: 'basket', bg: 'linear-gradient(135deg,#22C47A,#0B6B43)', act: 'go', x: 'food|' },
-  { id: 'express', name: 'Express', sub: 'За 1–2 часа', icon: 'zap', bg: 'linear-gradient(135deg,#FF8A3D,#D9430F)', act: 'go', x: 'express|' },
-  { id: 'realty', name: 'Недвижимость', sub: 'Купить, снять', icon: 'building', bg: 'linear-gradient(135deg,#3BB4E6,#0F5F8C)', act: 'go', x: 'realty|' },
-  { id: 'hotels', name: 'Гостиницы', sub: 'Отели рядом', icon: 'bed', bg: 'linear-gradient(135deg,#F2B33D,#A3640A)', act: 'go', x: 'hotels|' },
+  { id: 'goods', name: 'Товары', sub: 'Техника и ТВ', icon: 'bag', tint: 'blue', act: 'nav', x: 'catalog', always: true },
+  { id: 'services', name: 'Услуги', sub: 'Мастера рядом', icon: 'wrench', tint: 'violet', act: 'nav', x: 'services', always: true },
+  { id: 'food', name: 'Продукты', sub: 'Свежее к столу', icon: 'basket', tint: 'green', act: 'go', x: 'food|' },
+  { id: 'express', name: 'Express', sub: 'За 1–2 часа', icon: 'zap', tint: 'coral', act: 'go', x: 'express|' },
+  { id: 'realty', name: 'Недвижимость', sub: 'Купить, снять', icon: 'building', tint: 'blue', act: 'go', x: 'realty|' },
+  { id: 'hotels', name: 'Гостиницы', sub: 'Отели рядом', icon: 'bed', tint: 'amber', act: 'go', x: 'hotels|' },
 ];
 const vertOn = id => { const v = VERTS.find(x => x.id === id); return !!v && (v.always || !!cfg().features[id]); };
 const verts = () => VERTS.filter(v => vertOn(v.id));
-const vertTiles = (skip = '') => `<div class="verts">${verts().filter(v => v.id !== skip).map(v => `<button class="vt tap" data-a="${v.act}" data-x="${esc(v.x)}" style="background:${v.bg}"><span class="vic">${ic(v.icon, '#fff', 22)}</span><b>${esc(v.name)}</b><small>${esc(v.sub)}</small></button>`).join('')}</div>`;
+const vertTiles = (skip = '') => `<div class="verts">${verts().filter(v => v.id !== skip).map(v => `<button class="vt tap" data-a="${v.act}" data-x="${esc(v.x)}" style="background:var(--t-${v.tint})"><b>${esc(v.name)}</b><small>${esc(v.sub)}</small><span class="v3d">${pic3d('v-' + v.id, v.icon, BLUE, 30)}</span></button>`).join('')}</div>`;
 const demoLine = () => DEMO ? '<div class="testline demo"><b>Демо-режим.</b> Всё выдумано для тестирования, заказы и заявки никуда не уходят.</div>' : '';
 const expressOn = () => vertOn('express');
 const isExpress = p => !!(p && p.express && expressOn());
@@ -1024,7 +1036,7 @@ ${o.status === 'ready' && o.pickup_code && !isCourier(o) ? `<span class="qrb">${
 <div><div class="t">Ремонт телефонов</div><div class="s">Запишитесь — платите после ремонта</div></div></div></button>`;
     // Истории-кружки: быстрый вход в услуги и верхние разделы — как у WB/Ozon
     const roots = all.filter(x => !x.parent_id && x.count > 0).sort((a, b) => b.count - a.count);
-    const stories = roots.slice(0, 8).map(x => { const [i, cl, col] = catIcon(x.name); return `<button class="story" data-a="go" data-x="list|${esc(x.id)}"><span class="sph ${cl}">${ic(i, col, 24)}</span><span>${esc(x.name)}</span></button>`; }).join('');
+    const stories = roots.slice(0, 8).map(x => { const [i, cl, col, p3] = catIcon(x.name); return `<button class="story" data-a="go" data-x="list|${esc(x.id)}"><span class="sph ${cl}">${pic3d(p3, i, col, 24)}</span><span>${esc(x.name)}</span></button>`; }).join('');
     // Сервер может прислать свои баннеры (картинка + действие); старые «баннеры-товары» не показываем
     SRV_BANNERS = h ? (h.banners || []).filter(b => b.image && b.action).map((b, i) => ({ key: 'srv:' + i, img: b.image, kicker: b.kicker || 'ARGEDA', h: b.title, p: b.subtitle || '', action: b.action })) : [];
     const banners = `<div class="banners">${SRV_BANNERS.concat(bannerList()).map(bannerHtml).join('')}</div>`;

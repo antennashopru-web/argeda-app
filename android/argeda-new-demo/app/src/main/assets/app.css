@@ -635,3 +635,26 @@ html.kopiya body::after { content: 'ТЕСТ · kopiya.argeda.ru'; position: fix
 .hint2 { display: flex; align-items: center; gap: 10px; margin: 16px 16px 0; padding: 12px 14px; font: 500 13px/1.35 'Manrope'; }
 .hint2 span { flex: 1; }
 .cover.ic { background: var(--t-blue); }
+
+/* ---------- 1.28: объёмные картинки в плитках разделов и категорий (как у маркетплейсов, в цветах ARGEDA) ---------- */
+.verts { gap: 8px; }
+.vt { height: 96px; color: var(--ink); padding: 11px 12px; box-shadow: none; border: 1px solid rgba(22,104,217,.06); }
+.vt b { font: 800 14px/1.15 'Manrope'; margin-top: 0; position: relative; z-index: 1; }
+.vt small { font: 500 11px/1.25 'Manrope'; color: var(--muted); opacity: 1; white-space: normal; max-width: 62%; position: relative; z-index: 1; }
+.vt .v3d { position: absolute; right: -4px; bottom: -6px; width: 66px; height: 66px; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.vt .v3d img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(14,42,71,.14)); }
+.vt:active .v3d { transform: scale(1.06); }
+.stories { gap: 10px; }
+.story { width: 70px; }
+.story .sph { width: 66px; height: 66px; border-radius: 22px; overflow: hidden; }
+.story .sph img.i3d, .sq img.i3d { width: 78%; height: 78%; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(14,42,71,.12)); }
+.vt { padding: 10px 10px; }
+.vt b { font-size: 13px; letter-spacing: -.2px; white-space: nowrap; }
+.vt small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.vt .v3d { width: 60px; height: 60px; }
+.story { width: 74px; font-size: 10.5px; }
+.story b, .story span:last-child { overflow-wrap: normal; word-break: normal; hyphens: auto; }
+.cat { position: relative; overflow: hidden; min-height: 132px; justify-content: flex-start; }
+.cat > span:last-child { position: relative; z-index: 1; max-width: 100%; }
+.cat .c3d { position: absolute; right: -2px; bottom: -4px; width: 78px; height: 78px; display: flex; align-items: center; justify-content: center; }
+.cat .c3d img.i3d { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(14,42,71,.14)); }
