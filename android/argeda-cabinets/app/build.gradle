@@ -20,8 +20,8 @@ android {
     defaultConfig {
         minSdk 29
         targetSdk 35
-        versionCode 12
-        versionName '1.11'
+        versionCode 13
+        versionName '1.12'
         // Песочница — отдельная сборка (см. sandbox ниже); у живых кабинетов выключено
         buildConfigField 'boolean', 'SANDBOX', 'false'
     }
