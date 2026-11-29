@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <group android:translateX="54" android:translateY="54" android:scaleX="1.45" android:scaleY="1.45">
-        <group android:rotation="0"><path android:fillColor="#FFFFFF" android:pathData="M0,-1C-4,-6 -3,-13 3,-16C8,-18.5 13,-15 12.5,-10.5C9,-13 4.5,-11.5 3.5,-7C3,-4.5 2,-2 0,-1Z" /></group>
-        <group android:rotation="60"><path android:fillColor="#FFFFFF" android:pathData="M0,-1C-4,-6 -3,-13 3,-16C8,-18.5 13,-15 12.5,-10.5C9,-13 4.5,-11.5 3.5,-7C3,-4.5 2,-2 0,-1Z" /></group>
-        <group android:rotation="120"><path android:fillColor="#FFFFFF" android:pathData="M0,-1C-4,-6 -3,-13 3,-16C8,-18.5 13,-15 12.5,-10.5C9,-13 4.5,-11.5 3.5,-7C3,-4.5 2,-2 0,-1Z" /></group>
-        <group android:rotation="180"><path android:fillColor="#FFFFFF" android:pathData="M0,-1C-4,-6 -3,-13 3,-16C8,-18.5 13,-15 12.5,-10.5C9,-13 4.5,-11.5 3.5,-7C3,-4.5 2,-2 0,-1Z" /></group>
-        <group android:rotation="240"><path android:fillColor="#FFFFFF" android:pathData="M0,-1C-4,-6 -3,-13 3,-16C8,-18.5 13,-15 12.5,-10.5C9,-13 4.5,-11.5 3.5,-7C3,-4.5 2,-2 0,-1Z" /></group>
-        <group android:rotation="300"><path android:fillColor="#FFFFFF" android:pathData="M0,-1C-4,-6 -3,-13 3,-16C8,-18.5 13,-15 12.5,-10.5C9,-13 4.5,-11.5 3.5,-7C3,-4.5 2,-2 0,-1Z" /></group>
+<!-- Знак «AG» (раскладка №15, 29.11.2026): монохромная иконка и значок уведомлений. Те же координаты, что в android-foreground.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="150" android:viewportHeight="150">
+    <group android:translateX="25" android:translateY="25">
+        <group android:rotation="-12" android:pivotX="50" android:pivotY="50">
+            <group android:translateX="19.261" android:translateY="19.143" android:scaleX="0.0621" android:scaleY="0.0621">
+                <path android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineJoin="round" android:pathData="M30 595 L292 65 L382 65 L355 250 L277 405 L402 405 Q428 405 419 424 L372 520 L219 520 L184 595 Z" />
+                <path android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineJoin="round" android:pathData="M330 65 L415 65 L545 280 C586 392 624 482 718 482 C770 482 802 460 812 410 L960 410 L960 410 C936 536 856 610 720 610 C600 610 516 556 472 470 L355 250 Z" />
+                <path android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineJoin="round" android:pathData="M695 290 L960 290 L960 412 L695 412 Z" />
+                <path android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineJoin="round" android:pathData="M471 148 C540 82 612 48 690 48 C786 48 854 78 898 126 L804 214 C772 188 736 172 690 172 C640 172 590 215 553 284 Z" />
+            </group>
+        </group>
     </group>
 </vector>
