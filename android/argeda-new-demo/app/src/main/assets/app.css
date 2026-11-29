@@ -568,3 +568,70 @@ img.broken { visibility: hidden; }
 html.kopiya body::after { content: 'ТЕСТ · kopiya.argeda.ru'; position: fixed; top: var(--top, 0px); left: 50%; transform: translateX(-50%);
   background: #F07C1B; color: #fff; font: 700 10px/1.6 Manrope, sans-serif; letter-spacing: .04em; padding: 1px 10px;
   border-radius: 0 0 8px 8px; z-index: 9999; pointer-events: none; }
+
+/* ---------- 1.26: разделы как у маркетплейсов — Товары, Услуги, Продукты, Express, Недвижимость, Гостиницы ---------- */
+.verts { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; padding: 14px 16px 2px; }
+.vt { min-width: 0; height: 84px; border-radius: 20px; padding: 10px 12px; color: #fff; display: flex; flex-direction: column; align-items: flex-start; text-align: left; position: relative; overflow: hidden; box-shadow: 0 4px 14px var(--shadow2); }
+.vt .vic { width: 34px; height: 34px; border-radius: 12px; background: rgba(255,255,255,.2); display: flex; align-items: center; justify-content: center; }
+.vt b { font: 700 13px/1.2 'Manrope'; margin-top: auto; }
+.vt small { font: 500 11px/1.2 'Manrope'; opacity: .85; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.testline.demo { margin: 12px 16px 0; }
+.av.exp { color: var(--coral-ic); } .av.exp::before { background: var(--coral); }
+.usp { display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px 0; scrollbar-width: none; }
+.usp::-webkit-scrollbar { display: none; }
+.usp span { flex: none; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 12px; background: var(--card); font: 600 12px 'Manrope'; color: var(--ink2); box-shadow: 0 2px 10px var(--shadow); }
+.dirs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 16px; }
+.dir { background: var(--card); border-radius: 20px; overflow: hidden; text-align: left; box-shadow: 0 4px 18px var(--shadow); display: flex; flex-direction: column; }
+.dir .dph { height: 96px; display: flex; align-items: center; justify-content: center; background: var(--t-blue); overflow: hidden; }
+.dir .dph img { width: 100%; height: 100%; object-fit: cover; }
+.dir .dtx { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 3px; }
+.dir .dtx b { font: 700 14px/1.25 'Manrope'; }
+.dir .dtx small { font: 500 12px/1.3 'Manrope'; color: var(--muted); }
+.pc.svt .pc-img img, .pc.htile .pc-img img, .srvc .ph img[src*="img/demo/s-"] { width: 100%; height: 100%; object-fit: cover; }
+.pc.svt .pc-img, .pc.htile .pc-img { height: 110px; }
+.pc.svt .sbadge { align-self: flex-start; margin-top: 8px; font: 600 11px 'Manrope'; padding: 3px 8px; border-radius: 8px; background: var(--t-green); color: var(--ok-text); }
+.pc.svt .sbadge.out { background: var(--t-blue); color: var(--blue); }
+.pc.htile .rt { margin-top: 8px; }
+.srvc .ph img { width: 100%; height: 100%; object-fit: cover; }
+.rlist { display: grid; gap: 12px; margin: 12px 16px 0; }
+.rcard { display: flex; flex-direction: column; overflow: hidden; text-align: left; width: 100%; }
+.rcard .rph { position: relative; height: 190px; background: var(--soft); display: block; }
+.rcard .rph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rcard .rdeal { position: absolute; left: 10px; top: 10px; height: 26px; padding: 0 10px; border-radius: 13px; background: rgba(14,23,38,.72); color: #fff; font: 600 12px/26px 'Manrope'; }
+.rcard .rtx { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 5px; }
+.rpr { font: 800 20px 'Manrope'; white-space: nowrap; }
+.rpr small { font: 500 13px 'Manrope'; color: var(--muted); }
+.rt1 { font: 600 15px/1.3 'Manrope'; } .rt1.b { font-weight: 700; font-size: 16px; }
+.rt2 { display: flex; align-items: center; gap: 4px; font: 500 13px/1.3 'Manrope'; color: var(--muted); }
+.rt { display: inline-flex; align-items: center; gap: 4px; font: 600 13px 'Manrope'; color: var(--ink2); }
+.rt span { color: var(--muted); font-weight: 500; }
+.amen { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.amen i { font: 600 11px 'Manrope'; font-style: normal; padding: 4px 8px; border-radius: 8px; background: var(--soft); color: var(--text2); }
+.amen.big { margin-top: 14px; } .amen.big i { font-size: 12px; padding: 6px 10px; }
+.vhead { position: relative; height: calc(176px + var(--top)); padding: calc(var(--top) + 8px) 16px 18px; background-size: cover; background-position: right center; border-radius: 0 0 28px 28px; color: #fff; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; }
+.vhead .vh h1 { font: 800 26px 'Manrope'; }
+.vhead .vh p { font: 600 14px/1.35 'Manrope'; color: var(--sky); margin-top: 4px; max-width: 70%; }
+.pimg.wide { height: calc(290px + var(--top)); background: var(--soft); overflow: hidden; }
+.pimg.wide .cover { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.pimg.wide .cover > img { width: 100%; height: 100%; object-fit: cover; }
+.pimg.wide .gal2 { overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; justify-content: flex-start; }
+.pimg.wide .gal2::-webkit-scrollbar { display: none; }
+.pimg.wide .gi2 { flex: 0 0 100%; height: 100%; scroll-snap-align: center; }
+.pimg.wide .gi2 img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pimg.wide .cnt2 { position: absolute; right: 14px; bottom: 14px; padding: 4px 10px; border-radius: 10px; background: rgba(14,23,38,.7); color: #fff; font: 600 12px 'Manrope'; }
+.addr2 { display: flex; align-items: center; gap: 6px; margin-top: 8px; font: 500 14px/1.35 'Manrope'; color: var(--text2); }
+.steprow { margin: 10px 16px 0; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; }
+.steprow > span { display: flex; align-items: center; gap: 8px; font: 600 14px 'Manrope'; }
+.steprow .step { gap: 14px; padding: 0 10px; } .steprow .step svg { cursor: pointer; }
+.room { display: flex; align-items: center; gap: 12px; padding: 10px; margin-top: 10px; }
+.room .rmph { width: 76px; height: 76px; border-radius: 14px; overflow: hidden; flex: none; background: var(--soft); }
+.room .rmph img { width: 100%; height: 100%; object-fit: cover; }
+.room .rmtx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.room .rmtx b { font: 700 14px/1.3 'Manrope'; } .room .rmtx small { font: 500 12px 'Manrope'; color: var(--muted); }
+.room .rmtx em { color: var(--wait-text); font-style: normal; }
+.room .rpr { font-size: 16px; }
+.stay { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 14px; padding: 12px 14px; font: 600 14px 'Manrope'; text-align: left; }
+.stay span { flex: 1; }
+.hint2 { display: flex; align-items: center; gap: 10px; margin: 16px 16px 0; padding: 12px 14px; font: 500 13px/1.35 'Manrope'; }
+.hint2 span { flex: 1; }
+.cover.ic { background: var(--t-blue); }

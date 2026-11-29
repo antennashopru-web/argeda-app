@@ -27,11 +27,17 @@ const BLUE = 'var(--blue)', SKY = '#7FD3F2', INK = 'var(--ink)', GREEN = 'var(--
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 // ---------- Состояние (хранится на телефоне) ----------
-const KEY = 'argeda.app.v2';
+// Демо-режим: только в «ARGEDA Тест» — там есть demo.js с выдуманными товарами, услугами, квартирами и гостиницами.
+// В боевой ARGEDA файла demo.js нет, и DEMO всегда false. Выключается в Настройках тестовой сборки
+const HAS_DEMO = !!window.ARGEDA_DEMO;
+const DEMO = HAS_DEMO && (() => { try { return localStorage.getItem('argeda.demo.off') !== '1'; } catch (e) { return true; } })();
+// Данные демо и настоящие живут отдельно: переключение не смешивает заказы и сохранённый каталог
+const KEY = DEMO ? 'argeda.app.demo' : 'argeda.app.v2';
 const load = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch (e) { return null; } };
 const old = load('argeda.app.v1') || {};
 const S = Object.assign({ cart: [], fav: [], snap: {}, orders: [], delivery: 'pickup', courierAddr: '', phone: old.phone || '', name: '', email: '', model: old.model || '', token: '', user: null, test: TEST_BUILD, payKey: '', hist: [], theme: 'auto', point: '', unsel: [], vibro: true, pay: 'auto', pendFav: [] }, load(KEY) || {});
 if (!TEST_BUILD) S.test = false;
+if (DEMO) S.test = true; // в демо всё «тест»: заказы и записи никуда не уходят
 const ui = { catTab: 'goods', prob: 'battery', svc: null, day: 0, time: null, install: {}, query: '', sort: 'popular', gallery: 0, descOpen: false, flt: { model: false, today: false, pmin: '', pmax: '', brand: [] }, searchTab: 'all', fltCtx: '' };
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* без хранилища работаем в памяти */ } syncSession(); }
 // Вход для уведомлений о заказах: приложение само спрашивает этапы заказов раз в 15 минут (OrderWatch)
@@ -92,6 +98,7 @@ const img = (src, alt = '') => src ? `<img src="${esc(src)}" alt="${esc(alt)}" l
 
 // ---------- Сервер ----------
 async function api(path, opts = {}) {
+  if (DEMO) { const d = await window.ARGEDA_DEMO.api(path, opts); cameOnline(); return d; }
   const headers = { Accept: 'application/json' };
   if (opts.body) headers['Content-Type'] = 'application/json';
   if (S.test) headers['X-Argeda-Test'] = '1';
@@ -156,7 +163,7 @@ function needNet(what) {
 // Данные для экранов: отдаём то, что уже есть (из памяти или сохранённое на телефоне),
 // а свежие подгружаем; когда пришли — перерисовываем экран, если он их показывает
 const MEM = {}, LOADING = new Set(), ERR = {};
-const DISK_KEY = 'argeda.cache.v2', DISK = load(DISK_KEY) || {};
+const DISK_KEY = DEMO ? 'argeda.cache.demo' : 'argeda.cache.v2', DISK = load(DISK_KEY) || {};
 let used = new Set();
 function need(key, path, ttl, persist) {
   used.add(key);
@@ -228,7 +235,7 @@ function pruneSnaps() {
 
 // Постраничные списки товаров: раздел, поиск
 // Первая страница последних 30 списков хранится на телефоне: без сети раздел открывается с товарами
-const LISTS = {}, LD_KEY = 'argeda.lists.v1', LD = load(LD_KEY) || {};
+const LISTS = {}, LD_KEY = DEMO ? 'argeda.lists.demo' : 'argeda.lists.v1', LD = load(LD_KEY) || {};
 function listOf(key, query) {
   let L = LISTS[key];
   if (!L) {
@@ -609,7 +616,7 @@ view.addEventListener('scroll', () => {
 
 // Все вкладки подписаны, открытая выделена заливкой
 function dockHtml(active) {
-  const items = [['home', 'home', 'Главная'], ['catalog', 'grid', 'Каталог'], ['repair', 'wrench', 'Ремонт'], ['cart', 'bag', 'Корзина'], ['profile', 'user', 'Профиль']];
+  const items = [['home', 'home', 'Главная'], ['catalog', 'grid', 'Каталог'], ['services', 'wrench', 'Услуги'], ['cart', 'bag', 'Корзина'], ['profile', 'user', 'Профиль']];
   const n = cartCount();
   return items.map(([tab, icon, label]) => {
     const b = tab === 'cart' && n ? `<i class="badge">${n}</i>` : '';
@@ -642,6 +649,7 @@ if (typeof ICONS !== 'undefined' && !ICONS.dish) ICONS.dish = '<path d="M4 12a8 
 function availLine(p) {
   if (p.availability === 'preorder') return `<span class="av pre">Под заказ${p.preorder_days ? ' · ' + p.preorder_days + ' дн.' : ''}</span>`;
   if (p.in_stock === false) return '<span class="av none">Нет в наличии</span>';
+  if (isExpress(p)) return '<span class="av exp">Express · за 1–2 часа</span>';
   return '<span class="av today">Сегодня в пункте</span>';
 }
 const discOf = p => p.old_price && p.old_price > p.price ? Math.round((1 - p.price / p.old_price) * 100) : 0;
@@ -703,8 +711,8 @@ function picks(key, query, ttl = 30 * MIN) {
 const FEED = { items: [], ids: new Set(), loading: false, err: '', pages: {} };
 const FEED_MAX = 400, FEED_BATCH = 8, FEED_PER = 4;
 function loadFeed() {
-  const cs = cats().filter(c => !c.parent_id && c.count >= 100);
-  if (FEED.loading || FEED.items.length >= FEED_MAX || !cs.length) return;
+  const cs = cats().filter(c => !c.parent_id && c.count >= (DEMO ? 1 : 100));
+  if (FEED.loading || FEED.items.length >= FEED_MAX || FEED.dry >= 3 || !cs.length) return;
   FEED.loading = true; FEED.err = '';
   // Большие разделы попадаются чаще, но не забивают ленту: вес — корень из числа товаров
   const w = cs.map(c => Math.sqrt(c.count)), sum = w.reduce((a, b) => a + b, 0);
@@ -722,6 +730,8 @@ function loadFeed() {
     const out = [];
     for (let i = 0; i < FEED_PER; i++) lists.forEach(l => { const p = l[i]; if (p && p.image && !FEED.ids.has(p.id)) { FEED.ids.add(p.id); out.push(p); } });
     remember(out);
+    // Каталог небольшой (демо) — три пустых захода подряд, и лента заканчивается
+    FEED.dry = out.length ? 0 : (FEED.dry || 0) + 1;
     FEED.items = FEED.items.concat(out);
   }).finally(() => {
     FEED.loading = false;
@@ -730,7 +740,7 @@ function loadFeed() {
 }
 function feedHtml() {
   const tail = FEED.err ? errBox(FEED.err, 'feed') : FEED.loading || !FEED.items.length ? `<div class="grid">${skelCards(4)}</div>`
-    : FEED.items.length >= FEED_MAX ? '<div class="more">Это всё на сегодня — загляните в каталог</div>' : '';
+    : FEED.items.length >= FEED_MAX || FEED.dry >= 3 ? '<div class="more">Это всё на сегодня — загляните в каталог</div>' : '';
   return `<div class="sec-h"><h3>Рекомендуем<small>Товары из всех разделов каталога</small></h3></div>
 ${FEED.items.length ? `<div class="grid">${FEED.items.map(pcard).join('')}</div>` : ''}${tail}`;
 }
@@ -784,13 +794,16 @@ function bannerList() {
   const remotes = cats().find(c => !c.parent_id && /пульт/i.test(c.name));
   const scr = svcOf('screen'), bat = svcOf('battery');
   const svcLine = (s, what) => s ? `${what} ${durText(s)} · от ${money(s.price_from)}` : 'Запишитесь — платите после ремонта';
-  return [
+  const vb = [['food', 'Продукты', 'Продукты к столу', 'Фермерское и свежая выпечка · Express за 1–2 часа'], ['express', 'ARGEDA Express', 'Привезём за 1–2 часа', 'Электроника, продукты и всё нужное'],
+    ['hotels', 'Гостиницы', 'Отдохнуть рядом с домом', 'Отели и загородные клубы'], ['realty', 'Недвижимость', 'Квартиры и дома в Пушкино', 'Купить, снять, сдать']]
+    .filter(([id]) => vertOn(id)).map(([id, k, h, p]) => ({ key: 'v-' + id, img: DEMO ? 'img/demo/b-' + id + '.jpg' : '', kicker: k, h, p }));
+  return vb.concat([
     { key: 'pickup', img: 'img/banners/pickup.jpg', kicker: 'Самовывоз', h: 'Бесплатно в любом пункте', p: `${points().length} ${plural(points().length, 'пункт', 'пункта', 'пунктов')} в Пушкино · ${latestClose()}` },
     { key: 'sellers', img: 'img/banners/sellers.jpg', kicker: 'Продавцам', h: 'Продавайте на ARGEDA', p: 'Свой магазин и пункты выдачи в Пушкино' },
     { key: 'screen', img: 'img/banners/screen.jpg', kicker: 'Ремонт', h: 'Разбит экран?', p: svcLine(scr, 'Замена') },
     { key: 'battery', img: 'img/banners/battery.jpg', kicker: 'Ремонт', h: 'Быстро садится?', p: svcLine(bat, 'Замена аккумулятора') },
     remotes && { key: 'remotes', img: 'img/banners/remotes.jpg', kicker: 'Каталог', h: 'Пульты для любого ТВ', p: `${remotes.count.toLocaleString('ru-RU')} ${plural(remotes.count, 'модель', 'модели', 'моделей')} в каталоге` },
-  ].filter(Boolean);
+  ]).filter(Boolean);
 }
 let SRV_BANNERS = [];
 const SHADE = 'linear-gradient(90deg, rgba(11,22,48,.96) 0%, rgba(11,22,48,.8) 46%, rgba(11,22,48,0) 80%)';
@@ -881,6 +894,122 @@ const PROBS = [
 ];
 
 // ---------- Экраны ----------
+// ---------- Разделы ARGEDA: как у маркетплейсов, но с услугами ----------
+// Товары и Услуги есть всегда. Продукты, Express, Недвижимость и Гостиницы включает сервер (features в /config),
+// пока их нет — разделов не видно: пустая вкладка хуже, чем её отсутствие. В «ARGEDA Тест» они на демо-данных
+if (typeof ICONS !== 'undefined') {
+  ICONS.bed = ICONS.bed || '<path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8M2 16h20M6 10V7.5A1.5 1.5 0 0 1 7.5 6h3A1.5 1.5 0 0 1 12 7.5V10"/>';
+  ICONS.building = ICONS.building || '<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/>';
+  ICONS.basket = ICONS.basket || '<path d="M4 10h16l-1.6 8.6a1.5 1.5 0 0 1-1.5 1.4H7.1a1.5 1.5 0 0 1-1.5-1.4zM2.5 10h19M8 10l3-6M16 10l-3-6"/>';
+  ICONS.star = ICONS.star || '<path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/>';
+}
+const VERTS = [
+  { id: 'goods', name: 'Товары', sub: 'Электроника и ТВ', icon: 'bag', bg: 'linear-gradient(135deg,#2C7BEA,#0E2A47)', act: 'nav', x: 'catalog', always: true },
+  { id: 'services', name: 'Услуги', sub: 'Мастера рядом', icon: 'wrench', bg: 'linear-gradient(135deg,#7C5CFF,#3A1FA8)', act: 'nav', x: 'services', always: true },
+  { id: 'food', name: 'Продукты', sub: 'Свежее к столу', icon: 'basket', bg: 'linear-gradient(135deg,#22C47A,#0B6B43)', act: 'go', x: 'food|' },
+  { id: 'express', name: 'Express', sub: 'За 1–2 часа', icon: 'zap', bg: 'linear-gradient(135deg,#FF8A3D,#D9430F)', act: 'go', x: 'express|' },
+  { id: 'realty', name: 'Недвижимость', sub: 'Купить, снять', icon: 'building', bg: 'linear-gradient(135deg,#3BB4E6,#0F5F8C)', act: 'go', x: 'realty|' },
+  { id: 'hotels', name: 'Гостиницы', sub: 'Отели рядом', icon: 'bed', bg: 'linear-gradient(135deg,#F2B33D,#A3640A)', act: 'go', x: 'hotels|' },
+];
+const vertOn = id => { const v = VERTS.find(x => x.id === id); return !!v && (v.always || !!cfg().features[id]); };
+const verts = () => VERTS.filter(v => vertOn(v.id));
+const vertTiles = (skip = '') => `<div class="verts">${verts().filter(v => v.id !== skip).map(v => `<button class="vt tap" data-a="${v.act}" data-x="${esc(v.x)}" style="background:${v.bg}"><span class="vic">${ic(v.icon, '#fff', 22)}</span><b>${esc(v.name)}</b><small>${esc(v.sub)}</small></button>`).join('')}</div>`;
+const demoLine = () => DEMO ? '<div class="testline demo"><b>Демо-режим.</b> Всё выдумано для проверки, заказы и заявки никуда не уходят.</div>' : '';
+const expressOn = () => vertOn('express');
+const isExpress = p => !!(p && p.express && expressOn());
+const foodRoot = () => cats().find(c => !c.parent_id && /продукт/i.test(c.name));
+const rub = n => n == null ? '—' : Math.round(n).toLocaleString('ru-RU') + ' ₽';
+const bigMoney = n => n >= 1e6 ? (Math.round(n / 1e5) / 10).toString().replace('.', ',') + ' млн ₽' : rub(n);
+const demoMark = x => x && x.demo ? '<span class="pill test">Демо</span>' : '';
+const starsLine = (v, n) => v ? `<span class="rt">${ic('star', '#F5A623', 13, 0, true)}<b>${String(v).replace('.', ',')}</b>${n ? `<span>· ${n.toLocaleString('ru-RU')} ${plural(n, 'отзыв', 'отзыва', 'отзывов')}</span>` : ''}</span>` : '';
+
+// Все услуги: GET /services → { directions, items }. Пока сервер его не отдаёт — направления и ремонт телефонов
+const SVC_DIRS_FALLBACK = [
+  { id: 'phones', name: 'Ремонт телефонов', icon: 'phone-dev', text: 'В мастерской, пока вы ждёте', repair: true },
+  { id: 'sat', name: 'Спутниковое ТВ', icon: 'dish', text: 'Установка и настройка', q: 'спутниковое ТВ' },
+  { id: 'air', name: 'Эфирное ТВ', icon: 'remote', text: 'Антенны и приставки', q: 'антенна' },
+  { id: 'cctv', name: 'Видеонаблюдение', icon: 'camera', text: 'Камеры под ключ', q: 'видеонаблюдение' },
+  { id: 'intercom', name: 'Домофоны', icon: 'bell', text: 'Установка и ремонт', q: 'домофон' },
+  { id: 'setup', name: 'Настройка и установка', icon: 'wrench', text: 'Техника дома', q: 'настройка' },
+];
+function allServices() {
+  const d = need('svc-all', '/services', 30 * MIN, true);
+  if (d && d.items) { rememberServices(d.items.map(normService).map((s, i) => Object.assign(s, { dir: d.items[i].dir, description: d.items[i].description || '', rating: d.items[i].rating || null, demo: !!d.items[i].demo }))); return { dirs: d.directions || [], items: d.items.map(x => SVC_BY_ID[x.id]) }; }
+  if (ERR['svc-all'] || !LOADING.has('svc-all') && !d) {
+    const rs = need('rs:', '/repair/services', 30 * MIN, true);
+    const items = rs ? rs.services.map(x => normService({ id: x.id, name: x.name, direction: 'Ремонт телефонов', price_from: x.price_from, duration: x.duration, type: 'workshop', problem: x.problem })) : [];
+    items.forEach(s => { s.dir = 'phones'; }); rememberServices(items);
+    return { dirs: SVC_DIRS_FALLBACK, items, fallback: true };
+  }
+  return null;
+}
+// Карточка услуги для ленты вбок (фото сверху, как товар)
+function svcTile(s) {
+  return `<button class="pc svt tap" data-a="service" data-x="${esc(s.id)}"><div class="pc-img ph">${s.image ? img(s.image) : `<span class="noimg">${ic(svcIcon(s), BLUE, 34)}</span>`}</div>
+<span class="sbadge${s.type === 'onsite' ? ' out' : ''}">${s.type === 'onsite' ? 'Выезд мастера' : s.type === 'both' ? 'Мастерская или выезд' : 'В мастерской'}</span>
+<div class="pc-name">${esc(s.name)}</div><div class="pc-row"><span class="pr">от ${money(s.price_from)}</span></div></button>`;
+}
+// Карточка объявления недвижимости и гостиницы: большое фото, цена, адрес
+function realtyCard(r) {
+  return `<button class="card rcard tap" data-a="go" data-x="realtyItem|${esc(r.id)}"><span class="rph">${img(r.image, r.title)}<span class="rdeal">${r.deal === 'rent' ? 'Аренда' : 'Продажа'}</span></span>
+<span class="rtx"><span class="rpr">${bigMoney(r.price)}${r.deal === 'rent' ? '<small> / мес.</small>' : ''}</span><span class="rt1">${esc(r.title)}</span><span class="rt2">${ic('pin', GREY, 14)}${esc(short(r.address))}</span></span></button>`;
+}
+function hotelCard(h, nights) {
+  const st = '★'.repeat(h.stars || 0);
+  return `<button class="card rcard tap" data-a="go" data-x="hotel|${esc(h.id)}"><span class="rph">${img(h.image, h.name)}${st ? `<span class="rdeal">${st}</span>` : ''}</span>
+<span class="rtx"><span class="rt1 b">${esc(h.name)}</span>${starsLine(h.rating, h.reviews)}<span class="rt2">${ic('pin', GREY, 14)}${esc(short(h.address))}</span>
+<span class="amen">${(h.amen || []).slice(0, 4).map(a => `<i>${esc(a)}</i>`).join('')}</span>
+<span class="rpr">от ${rub(h.price_from)}<small> / ночь</small></span>${nights > 1 ? `<span class="rt2">${nights} ${plural(nights, 'ночь', 'ночи', 'ночей')} — от ${rub(h.price_from * nights)}</span>` : ''}</span></button>`;
+}
+function stayDays() {
+  const out = [];
+  for (let i = 0; i < 10; i++) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + i); out.push({ date: d, label: i === 0 ? 'Сегодня' : i === 1 ? 'Завтра' : WD[d.getDay()], small: d.getDate() + ' ' + MON[d.getMonth()] }); }
+  return out;
+}
+const stayText = () => { const d = stayDays()[ui.stayDay || 0].date, out = new Date(d.getTime() + (ui.nights || 1) * DAY); return d.getDate() + ' ' + MON[d.getMonth()] + ' — ' + out.getDate() + ' ' + MON[out.getMonth()] + ', ' + (ui.nights || 1) + ' ' + plural(ui.nights || 1, 'ночь', 'ночи', 'ночей') + ', ' + (ui.guests || 2) + ' ' + plural(ui.guests || 2, 'гость', 'гостя', 'гостей'); };
+// Шапка раздела с фоном-картинкой
+const vertHead = (title, sub, image, bg) => `<div class="vhead" style="background-image:${SHADE},url('${esc(image)}'),${bg}"><button class="icon-btn white" data-a="back" aria-label="Назад">${ic('back', INK, 22)}</button><div class="vh"><h1>${esc(title)}</h1><p>${esc(sub)}</p></div></div>`;
+// Галерея фото на всю ширину (недвижимость, гостиницы) — листается пальцем
+function photoGallery(images, alt) {
+  const list = (images || []).filter(Boolean);
+  return `<div class="pimg wide"><div class="bar"><button class="icon-btn white" data-a="back" aria-label="Назад">${ic('back', '#0E1726', 22)}</button></div>
+<div class="cover gal2" id="gal">${list.map(src => `<div class="gi2">${img(src, alt)}</div>`).join('')}</div>${list.length > 1 ? `<div class="cnt2">${list.length} фото</div>` : ''}</div>`;
+}
+// Главная: ленты разделов — продукты, услуги мастеров, Express, гостиницы
+function homeVerts() {
+  let out = '';
+  const fr = vertOn('food') && foodRoot();
+  if (fr) out += strip('Продукты к столу', picks('home:food', 'category=' + encodeURIComponent(fr.id) + '&limit=12'), { sub: 'Фермерское и выпечка · за 1–2 часа', all: ['go', 'food|'] });
+  // По одной услуге из каждого направления — чтобы было видно, что мастера умеют всё
+  const A2 = allServices(), seen = new Set(), sv = A2 ? A2.items.filter(x => (x.image || !A2.fallback) && !seen.has(x.dir) && seen.add(x.dir)).slice(0, 8) : [];
+  if (sv.length) out += `<div class="sec-h"><h3>Услуги мастеров<small>Цена до начала работ, платите после</small></h3><button data-a="nav" data-x="services">Все</button></div><div class="hs">${sv.map(svcTile).join('')}</div>`;
+  if (vertOn('express')) out += strip('ARGEDA Express', picks('home:exp', 'express=1&limit=12'), { sub: 'Привезём за 1–2 часа', all: ['go', 'express|'] });
+  if (vertOn('hotels')) {
+    const d = need('hotels', '/hotels', 10 * MIN, true);
+    if (d && d.items && d.items.length) out += `<div class="sec-h"><h3>Гостиницы рядом<small>Отели и загородные клубы</small></h3><button data-a="go" data-x="hotels|">Все</button></div><div class="hs">${d.items.map(h => `<button class="pc htile tap" data-a="go" data-x="hotel|${esc(h.id)}"><div class="pc-img ph">${img(h.image, h.name)}</div>${starsLine(h.rating)}<div class="pc-name">${esc(h.name)}</div><div class="pc-row"><span class="pr">от ${rub(h.price_from)}</span></div></button>`).join('')}</div>`;
+  }
+  return out;
+}
+// Витрина раздела «Продукты» или «ARGEDA Express»
+function vertList(kind, sub) {
+  const food = kind === 'food', root = food ? foodRoot() : null;
+  const kids = food ? (root ? cats().filter(c => c.parent_id === root.id && c.count > 0) : []) : cats().filter(c => !c.parent_id && c.count > 0);
+  const cat = sub || (root ? root.id : '');
+  const key = 'v:' + kind + ':' + cat + ':' + ui.sort;
+  const L = listOf(key, (food ? '' : 'express=1&') + (cat ? 'category=' + encodeURIComponent(cat) + '&' : '') + 'sort=' + ui.sort);
+  LISTS.active = key;
+  const chips = `<div class="chips scroll subcats"><button class="chip${!sub ? ' on' : ''}" data-a="vsub" data-x="${kind}|">Все</button>${kids.map(k => `<button class="chip${sub === k.id ? ' on' : ''}" data-a="vsub" data-x="${kind}|${esc(k.id)}">${esc(k.name)}</button>`).join('')}</div>`;
+  const body = L.items.length ? `<div class="grid">${L.items.map(pcard).join('')}</div>` + (L.done ? '' : `<div class="more">${L.loading ? 'Загружаем ещё…' : `<button class="btn outline" data-a="more">Показать ещё</button>`}</div>`)
+    : L.err ? errBox(L.err, 'list') : L.done ? '<div class="empty"><h3>Здесь пока пусто</h3></div>' : `<div class="grid">${skelCards(4)}</div>`;
+  const perks = food ? [['zap', 'За 1–2 часа с Express'], ['store', 'Или в пункте сегодня'], ['shield', 'Свежесть проверяем']] : [['zap', 'Привезём за 1–2 часа'], ['truck', 'Бесплатно от 3 000 ₽'], ['pin', 'По всему Пушкино']];
+  return {
+    html: `<div class="scr nodock">${vertHead(food ? 'Продукты' : 'ARGEDA Express', food ? 'Свежие продукты от фермеров и пекарен' : 'Самое нужное — за 1–2 часа', DEMO ? 'img/demo/' + (food ? 'b-food' : 'b-express') + '.jpg' : '', food ? 'linear-gradient(135deg,#22C47A,#0B6B43)' : 'linear-gradient(135deg,#FF8A3D,#D9430F)')}
+${demoLine()}<div class="usp">${perks.map(([i, t]) => `<span>${ic(i, food ? GREEN : CORAL, 15)}${t}</span>`).join('')}</div>
+${chips}${L.total != null ? `<div class="lcount">${count(L.total)}</div>` : ''}${body}</div>`,
+    after() { if ((!L.items.length || L.fromCache) && !L.loading && !L.done && !L.err) loadMore(key); nearBottom = () => loadMore(key); },
+  };
+}
+
 const SCREENS = {
   home() {
     const c = cfg(), h = need('home', '/catalog/home', 10 * MIN, true), all = cats();
@@ -895,8 +1024,7 @@ ${o.status === 'ready' && o.pickup_code && !isCourier(o) ? `<span class="qrb">${
 <div><div class="t">Ремонт телефонов</div><div class="s">Запишитесь — платите после ремонта</div></div></div></button>`;
     // Истории-кружки: быстрый вход в услуги и верхние разделы — как у WB/Ozon
     const roots = all.filter(x => !x.parent_id && x.count > 0).sort((a, b) => b.count - a.count);
-    const stories = `<button class="story" data-a="nav" data-x="repair"><span class="sph grad">${ic('wrench', '#fff', 24)}</span><span>Услуги</span></button>`
-      + roots.slice(0, 8).map(x => { const [i, cl, col] = catIcon(x.name); return `<button class="story" data-a="go" data-x="list|${esc(x.id)}"><span class="sph ${cl}">${ic(i, col, 24)}</span><span>${esc(x.name)}</span></button>`; }).join('');
+    const stories = roots.slice(0, 8).map(x => { const [i, cl, col] = catIcon(x.name); return `<button class="story" data-a="go" data-x="list|${esc(x.id)}"><span class="sph ${cl}">${ic(i, col, 24)}</span><span>${esc(x.name)}</span></button>`; }).join('');
     // Сервер может прислать свои баннеры (картинка + действие); старые «баннеры-товары» не показываем
     SRV_BANNERS = h ? (h.banners || []).filter(b => b.image && b.action).map((b, i) => ({ key: 'srv:' + i, img: b.image, kicker: b.kicker || 'ARGEDA', h: b.title, p: b.subtitle || '', action: b.action })) : [];
     const banners = `<div class="banners">${SRV_BANNERS.concat(bannerList()).map(bannerHtml).join('')}</div>`;
@@ -911,9 +1039,12 @@ ${o.status === 'ready' && o.pickup_code && !isCourier(o) ? `<span class="qrb">${
 <div class="search light msearch"><button style="display:contents" data-a="go" data-x="search|">${ic('search', '#8A93A6', 20)}<span>Товар, запчасть, услуга или модель</span></button>
 </div></div>
 <div class="scr mhome">
-<div class="stories">${stories}</div>
+${vertTiles()}
+${demoLine()}
 ${orderCard}
 ${banners}
+<div class="stories">${stories}</div>
+${homeVerts()}
 ${!h && ERR.home ? errBox(errText('home'), 'home') : ''}
 ${forPhone && forPhone.length < 2 ? '' : strip(forMine('Для вашего', 'Для вашего телефона'), forPhone, { sub: 'Запчасти и аксессуары, которые подходят', all: ['searchFor', q] })}
 ${strip('Есть в пункте сегодня', today, { all: ['nav', 'catalog'] })}
@@ -939,7 +1070,7 @@ ${feedHtml()}</div>`,
   },
 
   catalog() {
-    const goods = ui.catTab === 'goods';
+    const goods = true; // услуги теперь своя вкладка внизу
     let body;
     if (goods) {
       const roots = cats().filter(c => !c.parent_id && c.count > 0).sort((a, b) => b.count - a.count);
@@ -956,7 +1087,7 @@ ${feedHtml()}</div>`,
       tab: 'catalog',
       html: `<div class="scr light"><div class="title"><h1>Каталог</h1></div>
 <div class="search light"><button style="display:contents" data-a="go" data-x="search|">${ic('search', GREY, 20)}<span>${allCount() ? 'Поиск среди ' + countGen(allCount()) : 'Поиск по всему каталогу'}</span></button></div>
-<div class="seg"><button class="${goods ? 'on' : ''}" data-a="catTab" data-x="goods">Товары</button><button class="${goods ? '' : 'on'}" data-a="catTab" data-x="services">Услуги мастеров</button></div>
+${vertTiles('goods')}
 ${body}</div>`,
     };
   },
@@ -1001,7 +1132,8 @@ ${L.total != null ? `<div class="lcount">${count(L.total)}</div>` : ''}${sub}<di
             return hit.length ? `<div class="card sugg">${hit.map(c => `<button data-a="go" data-x="list|${esc(c.id)}">${ic('grid', BLUE, 18)}<span>Раздел <b>${esc(c.name)}</b></span><em>${count(c.count)}</em></button>`).join('')}</div>` : '';
           }
           const short = phoneShort();
-          const popular = [`аккумулятор ${short}`, `дисплей ${short}`, 'пульт Samsung', 'зарядка Type-C', 'защитное стекло'];
+          const popular = DEMO ? ['наушники', 'антенна', 'аккумулятор iPhone 11', 'молоко', 'установка антенны', 'уборка']
+            : [`аккумулятор ${short}`, `дисплей ${short}`, 'пульт Samsung', 'зарядка Type-C', 'защитное стекло'];
           return (S.hist.length ? `<div class="hint-h"><span class="kicker">Вы искали</span><button data-a="histClear">Очистить</button></div>
 <div class="hint">${S.hist.map(h => `<button data-a="hint" data-x="${esc(h)}">${ic('clock', GREY, 15)}${esc(h)}</button>`).join('')}</div>` : '')
             + `<div class="hint-h"><span class="kicker">Часто ищут</span></div><div class="hint">${popular.map(h => `<button data-a="hint" data-x="${esc(h)}">${esc(h)}</button>`).join('')}</div>`;
@@ -1065,10 +1197,11 @@ ${L.total != null ? `<div class="lcount">${count(L.total)}</div>` : ''}${sub}<di
     const pre = p.availability === 'preorder';
     const avail = !p.in_stock && !pre ? '<span class="pill soft">Нет в наличии</span>' : pre ? `<span class="pill wait"><i></i>Под заказ${p.preorder_days ? ' · ' + p.preorder_days + ' дн.' : ''}</span>` : '<span class="pill ok"><i></i>В наличии</span>';
     const c = cfg();
-    const info = pre
+    const exp = isExpress(p) ? `<div class="r"><span class="sq c-coral" style="width:40px;height:40px">${ic('zap', CORAL, 20)}</span><span><div class="t">ARGEDA Express — за 1–2 часа</div><div class="s">Курьер привезёт по Пушкино${DEMO ? ' · демо' : ''}</div></span></div>` : '';
+    const info = exp + (pre
       ? `<div class="r"><span class="sq c-blue" style="width:40px;height:40px">${ic('store', BLUE, 20)}</span><span><div class="t">В пункт выдачи ${p.preorder_days ? 'через ' + p.preorder_days + ' ' + plural(p.preorder_days, 'день', 'дня', 'дней') : 'под заказ'}</div><div class="s">${esc(shortAddr())} · самовывоз бесплатно</div></span></div>`
       : `<div class="r"><span class="sq c-green" style="width:40px;height:40px">${ic('store', GREEN, 20)}</span><span><div class="t">Самовывоз сегодня — бесплатно</div><div class="s">${esc(shortAddr())} · ${closeAt()}${points().length > 1 ? ` · <button class="linkb" data-a="pickup" style="padding:0;font-size:13px">ещё ${points().length - 1} ${plural(points().length - 1, 'пункт', 'пункта', 'пунктов')}</button>` : ''}</div></span></div>`
-        + (c.features.courier ? `<div class="r"><span class="sq c-blue" style="width:40px;height:40px">${ic('truck', BLUE, 20)}</span><span><div class="t">Курьер по Пушкино</div><div class="s">Позвоним перед выездом</div></span></div>` : '');
+        + (c.features.courier ? `<div class="r"><span class="sq c-blue" style="width:40px;height:40px">${ic('truck', BLUE, 20)}</span><span><div class="t">Курьер по Пушкино</div><div class="s">Позвоним перед выездом</div></span></div>` : ''));
     const upsell = svc ? `<button class="card upsell${inst ? ' on' : ''}" data-a="upsell" data-x="${esc(id)}"><span class="sq c-blue">${ic('wrench', BLUE, 22)}</span>
 <span><div class="t">Установить у мастера</div><div class="s">${esc(svc.duration)} · от ${money(svc.price_from)}</div></span><span class="tg"><i></i></span></button>` : '';
     const images = (p.images && p.images.length ? p.images : [p.image]).filter(Boolean);
@@ -1312,7 +1445,7 @@ ${items}</div>`,
       : slots.length ? slots.map(t => `<button class="chip${t === ui.time ? ' on' : ''}" data-a="time" data-x="${esc(t)}">${esc(t)}</button>`).join('')
         : '<div class="muted">На этот день свободного времени нет — выберите другой</div>';
     return {
-      tab: 'repair',
+      tab: 'services',
       html: `<div class="scr light repair-scr"><div class="title"><h1>Ремонт</h1><button class="icon-btn white" data-a="go" data-x="orders|" aria-label="Мои записи">${ic('clock', INK, 20)}</button></div>
 <div class="sub">Мастерская ARGEDA · ${esc(workshopAddr())}</div>
 <div class="trust">${trustChips()}</div>
@@ -1335,8 +1468,6 @@ ${!rs && ERR[R.key] ? errBox(errText(R.key), R.key) : ''}
     const sub = S.user ? fmtPhone(S.user.phone) : 'Войдите с паролем от argeda.ru — увидите заказы с сайта';
     const q3 = (icon, label, act, x = '') => `<button class="pq" data-a="${act}" data-x="${x}"><span class="pqic">${ic(icon, BLUE, 22)}</span>${label}</button>`;
     // Сервисы ARGEDA — весь бизнес, не только товары
-    const SERVICES = [['wrench', 'Ремонт', 'nav', 'repair'], ['dish', 'Спутник. ТВ', 'searchFor', 'спутниковое ТВ'], ['camera', 'Видео', 'searchFor', 'видеонаблюдение'], ['bell', 'Домофоны', 'searchFor', 'домофон']];
-    const services = SERVICES.map(([i, t, a, x], k) => `<button class="srv" data-a="${a}" data-x="${esc(x)}"><span class="srvic c${k % 4}">${ic(i, k % 4 === 1 ? VIOLET : k % 4 === 2 ? CORAL : k % 4 === 3 ? GREEN : BLUE, 24)}</span><span>${t}</span></button>`).join('');
     const row = (icon, label, act, x = '', extra = '') => `<button data-a="${act}" data-x="${x}"><span class="sq c-blue" style="width:38px;height:38px">${ic(icon, BLUE, 20)}</span><span class="lbl">${label}</span>${extra}${ic('chev-r', GREY, 18)}</button>`;
     const promo = ready ? `<button class="card readyq tap" data-a="go" data-x="order|${esc(ready.key)}"><span class="sq c-green">${ic('scan', GREEN, 22)}</span><span style="flex:1;min-width:0"><div class="t">Заказ ${esc(ready.number)} готов к выдаче</div><div class="s">Покажите QR на кассе · ${esc(short(orderPoint(ready).address))}</div></span>${ic('chev-r', GREY, 18)}</button>`
       : `<button class="promo prod tap" data-a="pickup" style="margin:12px 16px 0"><span class="im" style="background:rgba(255,255,255,.12)">${ic('truck', '#fff', 26)}</span><div class="tx"><div class="h">Бесплатный самовывоз</div><div class="p">${points().length} ${plural(points().length, 'пункт', 'пункта', 'пунктов')} в Пушкино · ${closeAt()}</div></div></button>`;
@@ -1347,12 +1478,129 @@ ${!rs && ERR[R.key] ? errBox(errText(R.key), R.key) : ''}
 <div class="pquick">${q3('user', S.user ? 'Мои данные' : 'Войти', S.user ? 'about' : 'login')}${q3('card', 'Оплата', 'payInfo')}${q3('zap', 'Настройки', 'go', 'settings|')}</div>
 <div class="walrow"><button class="wal tap" data-a="go" data-x="${active ? 'order|' + esc(active.key) : 'orders|'}"><div class="ws">Активных заказов</div><div class="wv">${orders.filter(o => !['done', 'cancelled'].includes(o.status)).length}</div><div class="wsub">${active ? esc(active.number) + ' · ' + esc(active.statusText.toLowerCase()) : 'нет'}</div></button></div>
 ${promo}
-<div class="sec-h" style="margin:22px 20px 10px"><h3>Сервисы ARGEDA</h3></div>
-<div class="srvrow">${services}</div>
+<div class="sec-h" style="margin:22px 20px 10px"><h3>Разделы ARGEDA</h3></div>
+${vertTiles()}
 <div class="sec-h" style="margin:22px 20px 10px"><h3>Покупки</h3></div>
 <div class="card menu">${row('bag', 'Мои заказы', 'go', 'orders|', `<em>${nOrders}</em>`)}${row('heart', 'Избранное', 'go', 'favs|', `<em>${nFav}</em>`)}${row('pin', 'Пункты выдачи', 'pickup', '', `<em>${esc(short(curPoint().address).replace(/^ул\.\s*/, ''))}</em>`)}${row('phone', 'Позвонить', 'call', '', `<em>${esc(fmtPhone(c.phone))}</em>`)}</div>
 ${S.user ? `<div style="margin:16px 20px 0"><button class="btn outline" data-a="logout">Выйти из профиля</button></div>` : `<div style="margin:16px 20px 0"><button class="btn dark" data-a="login">Войти как на сайте</button></div>`}
 ${TEST_BUILD && S.test ? '<div class="testline">Тестовый режим включён — заказы помечаются «тест». Выключить в Настройках.</div>' : ''}</div>`,
+    };
+  },
+
+  // Вкладка «Услуги»: все направления мастеров ARGEDA — главное отличие от других маркетплейсов
+  services() {
+    const A2 = allServices();
+    const dirs = A2 ? A2.dirs : [], items = A2 ? A2.items : [];
+    const dirTiles = dirs.map(d => {
+      const act = d.repair || d.id === 'phones' ? 'data-a="nav" data-x="repair"' : d.q ? `data-a="searchFor" data-x="${esc(d.q)}"` : `data-a="go" data-x="svcdir|${esc(d.id)}"`;
+      return `<button class="dir tap" ${act}>${d.image ? `<span class="dph">${img(d.image)}</span>` : `<span class="dph ic">${ic(d.icon || 'wrench', BLUE, 30)}</span>`}<span class="dtx"><b>${esc(d.name)}</b><small>${esc(d.text || (d.count ? d.count + ' ' + plural(d.count, 'услуга', 'услуги', 'услуг') : ''))}</small></span></button>`;
+    }).join('');
+    const popular = items.slice().sort((a, b) => ((b.rating && b.rating.count) || 0) - ((a.rating && a.rating.count) || 0)).slice(0, 6);
+    return {
+      tab: 'services',
+      html: `<div class="scr light"><div class="title"><h1>Услуги</h1><button class="icon-btn white" data-a="go" data-x="orders|" aria-label="Мои записи">${ic('clock', INK, 20)}</button></div>
+<div class="search light"><button style="display:contents" data-a="go" data-x="search|">${ic('search', GREY, 20)}<span>Найти услугу или мастера</span></button></div>
+${demoLine()}
+<div class="usp"><span>${ic('check', GREEN, 15, 3)}Цена до начала работ</span><span>${ic('check', GREEN, 15, 3)}Платите после</span><span>${ic('check', GREEN, 15, 3)}Мастера ARGEDA</span></div>
+<button class="card repair tap" data-a="nav" data-x="repair" style="margin-top:14px"><div class="row" style="gap:12px"><div class="sq c-blue">${ic('phone-dev', BLUE, 22)}</div>
+<div style="flex:1"><div class="t">Ремонт телефона</div><div class="s">Запись в мастерскую · ${esc(workshopAddr())}</div></div>${ic('chev-r', GREY, 18)}</div></button>
+<div class="sec-h"><h3>Направления</h3></div>
+${A2 ? `<div class="dirs">${dirTiles}</div>` : ERR['svc-all'] ? errBox(errText('svc-all'), 'svc-all') : '<div class="loading">Загружаем услуги…</div>'}
+${popular.length ? `<div class="sec-h"><h3>Популярные услуги</h3></div><div class="slist">${popular.map(scard).join('')}</div>` : ''}
+${vertOn('realty') || vertOn('hotels') ? `<div class="sec-h"><h3>Ещё в ARGEDA</h3></div>${vertTiles('services')}` : ''}</div>`,
+    };
+  },
+
+  svcdir(id) {
+    const A2 = allServices(), d = A2 && A2.dirs.find(x => x.id === id);
+    const list = A2 ? A2.items.filter(s => s.dir === id) : [];
+    return {
+      html: `<div class="scr nodock">${vertHead(d ? d.name : 'Услуги', d && d.text ? d.text : 'Мастера ARGEDA', d && d.image || '', 'linear-gradient(135deg,#7C5CFF,#3A1FA8)')}
+${demoLine()}<div class="slist" style="margin-top:14px">${list.map(scard).join('') || '<div class="loading">Загружаем…</div>'}</div></div>`,
+    };
+  },
+
+  // Одна услуга: фото, цена «от», как проходит, кнопка вызова мастера или записи
+  svcItem(id) {
+    const s = SVC_BY_ID[id];
+    if (!s) return { html: `<div class="scr light nodock">${header('Услуга')}<div class="loading">Открываем…</div></div>` };
+    const where = s.type === 'onsite' ? 'Мастер приедет к вам' : s.type === 'both' ? 'В мастерской или выезд мастера' : 'В мастерской · ' + workshopAddr();
+    const r = s.rating;
+    const more = allServices();
+    const same = more ? more.items.filter(x => x.dir === s.dir && x.id !== s.id).slice(0, 8) : [];
+    return {
+      html: `<div class="scr nodock"><div class="pimg wide"><div class="bar"><button class="icon-btn white" data-a="back" aria-label="Назад">${ic('back', '#0E1726', 22)}</button></div>
+${s.image ? `<div class="cover">${img(s.image, s.name)}</div>` : `<div class="cover ic">${ic(svcIcon(s), BLUE, 64)}</div>`}</div>
+<div class="pbody"><div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill blue">${ic('wrench', BLUE, 14)}${esc(s.direction)}</span>${demoMark(s)}</div>
+<div class="ptitle">${esc(s.name)}</div>${r && r.count ? `<div style="margin-top:8px">${starsLine(r.value, r.count)}</div>` : ''}
+<div class="price">от ${money(s.price_from)}</div>
+<div class="card info"><div class="r"><span class="sq c-blue" style="width:40px;height:40px">${ic(s.type === 'onsite' ? 'truck' : 'store', BLUE, 20)}</span><span><div class="t">${esc(where)}</div><div class="s">${s.duration ? 'Займёт ' + esc(s.duration) : 'Срок скажем после осмотра'}</div></span></div>
+<div class="r"><span class="sq c-green" style="width:40px;height:40px">${ic('card', GREEN, 20)}</span><span><div class="t">Точная цена до начала работ</div><div class="s">Платите после, картой или наличными</div></span></div></div>
+${s.description ? `<div class="kicker" style="margin-top:20px">Описание</div><div class="desc open">${esc(s.description)}</div>` : ''}</div>
+${same.length ? `<div class="sec-h more-h"><h3>Ещё в разделе «${esc(s.direction)}»</h3></div><div class="hs">${same.map(svcTile).join('')}</div>` : ''}</div>
+<div class="bbar"><div class="sum"><div class="s">Цена</div><div class="v">от ${money(s.price_from)}</div></div><button class="btn" data-a="svcOrder" data-x="${esc(s.id)}">${ic(s.type === 'workshop' ? 'clock' : 'truck', '#fff', 20)}${s.type === 'workshop' ? 'Записаться' : 'Вызвать мастера'}</button></div>`,
+    };
+  },
+
+  // Продукты и Express: витрина раздела с подразделами и сеткой товаров
+  food(sub) { return vertList('food', sub); },
+  express(sub) { return vertList('express', sub); },
+
+  realty() {
+    const deal = ui.deal || 'sale';
+    const d = need('realty:' + deal, '/realty?deal=' + deal, 10 * MIN, true);
+    const list = d ? d.items || [] : null;
+    return {
+      html: `<div class="scr nodock">${vertHead('Недвижимость', 'Квартиры, дома и офисы в Пушкино', DEMO ? 'img/demo/b-realty.jpg' : '', 'linear-gradient(135deg,#3BB4E6,#0F5F8C)')}
+${demoLine()}<div class="seg" style="margin:14px 16px 0">${[['sale', 'Купить'], ['rent', 'Снять']].map(([k, t]) => `<button class="${deal === k ? 'on' : ''}" data-a="deal" data-x="${k}">${t}</button>`).join('')}</div>
+${list ? (list.length ? `<div class="lcount">${list.length} ${plural(list.length, 'объявление', 'объявления', 'объявлений')}</div><div class="rlist">${list.map(realtyCard).join('')}</div>` : '<div class="empty"><h3>Пока нет объявлений</h3></div>')
+        : ERR['realty:' + deal] ? errBox(errText('realty:' + deal), 'realty:' + deal) : '<div class="loading">Загружаем объявления…</div>'}
+<div class="card hint2">${ic('help', BLUE, 20)}<span>Хотите продать или сдать? Оставьте заявку — поможем с объявлением.</span><button class="btn outline sm" data-a="realtyOwner">Заявка</button></div></div>`,
+    };
+  },
+
+  realtyItem(id) {
+    const r = need('re:' + id, '/realty/' + encodeURIComponent(id), 10 * MIN, true);
+    if (!r) return { html: `<div class="scr light nodock">${header('Объявление')}${ERR['re:' + id] ? errBox(errText('re:' + id), 're:' + id) : '<div class="loading">Открываем…</div>'}</div>` };
+    return {
+      html: `<div class="scr nodock">${photoGallery(r.images, r.title)}
+<div class="pbody"><div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill blue">${r.deal === 'rent' ? 'Аренда' : 'Продажа'}</span>${demoMark(r)}</div>
+<div class="price" style="margin-top:12px">${bigMoney(r.price)}${r.deal === 'rent' ? '<small style="font-size:15px;color:var(--muted)"> / мес.</small>' : ''}</div>
+<div class="ptitle" style="margin-top:4px">${esc(r.title)}</div><div class="addr2">${ic('pin', BLUE, 16)}${esc(r.address)}</div>
+<div class="kicker" style="margin-top:20px">Параметры</div><div class="card attrs">${(r.params || []).map(([k, v]) => `<div class="ar"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
+${r.description ? `<div class="kicker" style="margin-top:20px">Описание</div><div class="desc open">${esc(r.description)}</div>` : ''}
+${r.agent ? `<div class="card info" style="margin-top:16px"><div class="r"><span class="sq c-violet" style="width:40px;height:40px">${ic('user', VIOLET, 20)}</span><span><div class="t">${esc(r.agent)}</div><div class="s">Агент ответит в течение часа</div></span></div></div>` : ''}</div></div>
+<div class="bbar"><button class="btn outline" data-a="realtyCall" data-x="${esc(r.id)}" style="flex:0 0 auto;width:56px;padding:0" aria-label="Позвонить">${ic('phone', INK, 20)}</button><button class="btn" data-a="realtyReq" data-x="${esc(r.id)}">${ic('clock', '#fff', 20)}Записаться на просмотр</button></div>`,
+    };
+  },
+
+  hotels() {
+    const d = need('hotels', '/hotels', 10 * MIN, true), list = d ? d.items || [] : null;
+    const days = stayDays(), n = ui.nights || 1, g = ui.guests || 2;
+    return {
+      html: `<div class="scr nodock">${vertHead('Гостиницы', 'Рядом с домом и за городом', DEMO ? 'img/demo/b-hotels.jpg' : '', 'linear-gradient(135deg,#F2B33D,#A3640A)')}
+${demoLine()}<div class="sec-h"><h3>Заезд</h3></div><div class="chips scroll">${days.map((x, i) => `<button class="chip${i === (ui.stayDay || 0) ? ' on' : ''}" style="height:54px;flex:none;min-width:76px" data-a="stayDay" data-x="${i}">${x.label}<small>${x.small}</small></button>`).join('')}</div>
+<div class="card steprow"><span>${ic('clock', BLUE, 18)}Ночей</span><div class="step">${ic('minus', INK, 16).replace('<svg', '<svg data-a="nights" data-x="-1"')}<b>${n}</b>${ic('plus', INK, 16).replace('<svg', '<svg data-a="nights" data-x="1"')}</div></div>
+<div class="card steprow"><span>${ic('user', BLUE, 18)}Гостей</span><div class="step">${ic('minus', INK, 16).replace('<svg', '<svg data-a="guests" data-x="-1"')}<b>${g}</b>${ic('plus', INK, 16).replace('<svg', '<svg data-a="guests" data-x="1"')}</div></div>
+${list ? `<div class="lcount">${list.length} ${plural(list.length, 'вариант', 'варианта', 'вариантов')} · ${esc(stayText())}</div><div class="rlist">${list.map(h => hotelCard(h, n)).join('')}</div>`
+        : ERR.hotels ? errBox(errText('hotels'), 'hotels') : '<div class="loading">Ищем гостиницы…</div>'}</div>`,
+    };
+  },
+
+  hotel(id) {
+    const h = need('ht:' + id, '/hotels/' + encodeURIComponent(id), 10 * MIN, true);
+    if (!h) return { html: `<div class="scr light nodock">${header('Гостиница')}${ERR['ht:' + id] ? errBox(errText('ht:' + id), 'ht:' + id) : '<div class="loading">Открываем…</div>'}</div>` };
+    const n = ui.nights || 1, g = ui.guests || 2;
+    const rooms = (h.rooms || []).map(r => `<div class="card room"><span class="rmph">${img(r.image, r.name)}</span><span class="rmtx"><b>${esc(r.name)}</b><small>До ${r.guests} ${plural(r.guests, 'гостя', 'гостей', 'гостей')}${r.guests < g ? ' · <em>мало мест</em>' : ''}</small>
+<span class="rpr">${rub(r.price * n)}<small> за ${n} ${plural(n, 'ночь', 'ночи', 'ночей')}</small></span></span><button class="btn sm" data-a="hotelBook" data-x="${esc(h.id)}|${esc(r.id)}" ${r.guests < g ? 'disabled' : ''}>Выбрать</button></div>`).join('');
+    return {
+      html: `<div class="scr nodock">${photoGallery(h.images, h.name)}
+<div class="pbody"><div class="row" style="gap:8px;flex-wrap:wrap">${h.stars ? `<span class="pill blue">${'★'.repeat(h.stars)}</span>` : ''}${demoMark(h)}</div>
+<div class="ptitle">${esc(h.name)}</div><div style="margin-top:8px">${starsLine(h.rating, h.reviews)}</div><div class="addr2">${ic('pin', BLUE, 16)}${esc(h.address)}</div>
+<div class="amen big">${(h.amen || []).map(a => `<i>${esc(a)}</i>`).join('')}</div>
+<button class="card stay tap" data-a="go" data-x="hotels|">${ic('clock', BLUE, 18)}<span>${esc(stayText())}</span>${ic('chev-r', GREY, 18)}</button>
+<div class="kicker" style="margin-top:20px">Номера</div>${rooms}
+${h.description ? `<div class="kicker" style="margin-top:20px">Об отеле</div><div class="desc open">${esc(h.description)}</div>` : ''}</div></div>`,
     };
   },
 
@@ -1367,6 +1615,7 @@ ${TEST_BUILD && S.test ? '<div class="testline">Тестовый режим вк
       html: `<div class="scr light nodock">${header('Настройки')}
 ${grp('Пункт и доставка', nav('pin', 'Пункты выдачи', 'pickup', '', '', short(curPoint().address).replace(/^ул\.\s*/, '')))}
 <div class="gtitle">Приложение</div><div class="card menu glist">${themeSeg}${tgl('bell', 'Вибрация', 'Отклик на важные события', S.vibro !== false, 'vibro')}</div>
+${HAS_DEMO ? `<div class="gtitle">ARGEDA Тест</div><div class="card menu glist">${tgl('gift', 'Демо-данные', DEMO ? 'Товары, услуги, квартиры и гостиницы — выдуманные' : 'Выключены: данные с копии сайта', DEMO, 'demoMode')}${DEMO ? nav('trash', 'Стереть демо-заказы', 'demoReset', '', 'Заказы, записи и брони демо-режима') : ''}</div>` : ''}
 ${TEST_BUILD ? `<div class="gtitle">Тестовая сборка</div><div class="card menu glist">${tgl('shield', 'Тестовый режим', 'Заказы с пометкой «тест», в магазин не уходят', S.test, 'testMode')}</div>` : ''}
 <div style="margin:22px 20px 0">${S.user ? `<button class="btn outline" data-a="logout">Выйти из профиля</button>` : `<button class="btn dark" data-a="login">Войти как на сайте</button>`}</div>
 ${S.user ? `<div style="margin:12px 20px 0"><button class="btn outline danger" data-a="delAccount">${ic('trash', CORAL, 18)}Удалить аккаунт</button></div>` : ''}
@@ -1479,7 +1728,7 @@ function loginSheet() {
   openSheet(`<h2>Вход</h2><p>Тот же номер и пароль, что на argeda.ru. После входа здесь появятся заказы с сайта.</p>
 <div class="field">${ic('phone', BLUE, 18)}<input id="lp" type="tel" inputmode="tel" placeholder="+7 (___) ___-__-__" value="${esc(S.phone)}" autocomplete="tel"></div>
 <div class="field">${ic('shield', BLUE, 18)}<input id="lpw" type="password" placeholder="Пароль" autocomplete="current-password"></div>
-<div class="err" id="lErr"></div><button class="btn" id="lOk">Войти</button>
+${DEMO ? '<p class="consent"><b>Демо:</b> подойдёт любой номер и любой пароль.</p>' : ''}<div class="err" id="lErr"></div><button class="btn" id="lOk">Войти</button>
 <div class="two" style="margin:10px 0 0;padding:0"><button class="btn outline" data-a="site" data-x="register">Регистрация</button><button class="btn outline" data-a="site" data-x="forgot">Забыли пароль?</button></div>`, () => {
     const lp = $('#lp'), pw = $('#lpw');
     lp.addEventListener('input', () => { lp.value = maskPhone(lp.value); });
@@ -1671,7 +1920,13 @@ const ACTIONS = {
   service(id) {
     const s = SVC_BY_ID[id];
     if (!s) return;
-    if (s.type === 'onsite') { serviceRequest(s); return; }
+    go('svcItem', id);
+  },
+  // Кнопка на карточке услуги: в мастерскую — запись на ремонт, остальное — вызов мастера
+  svcOrder(id) {
+    const s = SVC_BY_ID[id];
+    if (!s) return;
+    if (s.type !== 'workshop' || !s.problem) { serviceRequest(s); return; }
     // Услуга в мастерской (ремонт телефона) — открываем «Ремонт» с выбранной проблемой
     if (s.problem) { ui.prob = s.problem; ui.svc = id; }
     go('repair', null, { reset: true });
@@ -1683,6 +1938,7 @@ const ACTIONS = {
     if (key === 'remotes') { const c = cats().find(x => !x.parent_id && /пульт/i.test(x.name)); if (c) go('list', c.id); return; }
     if (key === 'pickup') ACTIONS.pickup();
     if (key === 'sellers') openExternal('https://seller.argeda.ru/');
+    if (key.startsWith('v-')) go(key.slice(2));
   },
   fltModel() { ui.flt.model = !ui.flt.model; render(true); },
   fltReset() { ui.flt = { model: false, today: false, pmin: '', pmax: '', brand: [] }; render(true); },
@@ -1769,6 +2025,47 @@ ${more ? `<button class="tgrow${f.today ? ' on' : ''}" id="fT"><span class="sq c
 <button class="btn outline" data-a="site" data-x="">Открыть argeda.ru</button>`);
   },
   closeSheet() { closeSheet(); },
+  // ---------- Разделы: продукты, Express, недвижимость, гостиницы ----------
+  vsub(x) { const [k, id] = x.split('|'); go(k, id || undefined, { replace: true }); },
+  deal(x) { ui.deal = x; refresh(); },
+  stayDay(i) { ui.stayDay = +i; refresh(); },
+  nights(d) { ui.nights = Math.max(1, Math.min(30, (ui.nights || 1) + +d)); refresh(); },
+  guests(d) { ui.guests = Math.max(1, Math.min(8, (ui.guests || 2) + +d)); refresh(); },
+  realtyCall() { if (DEMO) { toast('Демо: звонок агенту не совершается'); return; } ACTIONS.call(); },
+  realtyReq(id) {
+    const r = MEM['re:' + id] && MEM['re:' + id].data;
+    if (!r) return;
+    contactSheet({ title: 'Просмотр', text: `${esc(r.title)}, ${esc(short(r.address))}. Агент перезвонит и договорится о времени.`, button: 'Записаться на просмотр', comment: 'Когда удобно (необязательно)',
+      async onOk(contact) {
+        try { const x = await api('/realty/requests', { body: Object.assign({ listing_id: id }, contact) }); successSheet('Заявка отправлена', `Агент перезвонит по ${esc(fmtPhone(contact.phone))}.${x && x.test ? '<br><br>Демо: заявка никуда не ушла.' : ''}`); return ''; } catch (e) { return e.message; }
+      } });
+  },
+  realtyOwner() {
+    contactSheet({ title: 'Продать или сдать', text: 'Оставьте телефон — расскажем, как разместить объявление, и поможем с фото и ценой.', button: 'Оставить заявку', comment: 'Что продаёте или сдаёте',
+      async onOk(contact) {
+        try { const x = await api('/realty/requests', { body: Object.assign({ owner: true }, contact) }); successSheet('Заявка принята', `Перезвоним по ${esc(fmtPhone(contact.phone))}.${x && x.test ? '<br><br>Демо: заявка никуда не ушла.' : ''}`); return ''; } catch (e) { return e.message; }
+      } });
+  },
+  hotelBook(x) {
+    const [hid, rid] = x.split('|'), h = MEM['ht:' + hid] && MEM['ht:' + hid].data, r = h && (h.rooms || []).find(y => y.id === rid);
+    if (!r) return;
+    const n = ui.nights || 1, d = stayDays()[ui.stayDay || 0].date;
+    contactSheet({ title: 'Бронирование', text: `${esc(h.name)} · ${esc(r.name)}<br>${esc(stayText())} · <b>${rub(r.price * n)}</b>. Оплата в гостинице при заселении.`, button: 'Забронировать', comment: 'Пожелания (необязательно)',
+      async onOk(contact) {
+        try {
+          const b = await api('/hotels/bookings', { body: Object.assign({ hotel_id: hid, room_id: rid, check_in: iso(d), nights: n, guests: ui.guests || 2 }, contact) });
+          successSheet('Номер забронирован', `${esc(h.name)}, ${esc(stayText())}. Номер брони ${esc(b.number || '')}.${b.test ? '<br><br>Демо: бронь ненастоящая, гостиница её не получит.' : ''}`); return '';
+        } catch (e) { return e.message; }
+      } });
+  },
+  demoMode() {
+    try { localStorage.setItem('argeda.demo.off', DEMO ? '1' : '0'); } catch (e) { /* без хранилища */ }
+    location.reload();
+  },
+  demoReset() {
+    try { window.ARGEDA_DEMO.reset(); } catch (e) { /* нечего стирать */ }
+    S.orders = []; save(); forget('my-'); forget('o:'); refresh(); toast('Демо-заказы и записи стёрты');
+  },
 };
 let searchRender = null;
 // Действие баннера с сервера: { type: 'repair' | 'category' | 'product' | 'search' | 'photo' | 'pickup' | 'url', value }

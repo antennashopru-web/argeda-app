@@ -167,6 +167,9 @@ jobs:
           for cab in seller pvz courier admin sandbox; do
             cp "$(pick "$CABINETS/app/build/outputs/apk/$cab/release")" "out/argeda-$cab.apk"
           done
+          # Демо-данные (выдуманные товары, отзывы, квартиры, гостиницы) — только в «ARGEDA Тест», в боевой ARGEDA их быть не должно
+          if unzip -l out/argeda.apk | grep -q 'assets/demo.js'; then echo "::error::В боевой ARGEDA попали демо-данные (demo.js)"; exit 1; fi
+          unzip -l out/argeda-test.apk | grep -q 'assets/demo.js' || { echo "::error::В «ARGEDA Тест» нет демо-данных (demo.js)"; exit 1; }
           # Обязательное обновление (галочка при ручном запуске): версии ниже новой не смогут отложить обновление
           if [ "$OBYAZ" = "true" ]; then BMIN=$BUYER_CODE; CMIN=$CAB_CODE; else BMIN=0; CMIN=0; fi
           # Правило проекта: в dex не должно быть LambdaMetafactory (сборка без SDK такие приложения роняла)
