@@ -686,9 +686,8 @@ function pcard(p) {
   const added = inCart(p.id), fav = S.fav.includes(p.id), disc = discOf(p), r = ratingOf(p);
   const rating = r ? `<div class="rate">${ic('star', '#F5A623', 12, 0, true)}${String(r.value).replace('.', ',')} <span>· ${r.count}</span></div>` : '';
   return `<div class="pc tap" data-a="go" data-x="product|${esc(p.id)}"><div class="pc-img">${img(p.image)}<button class="fv${fav ? ' on' : ''}" data-a="fav" data-x="${esc(p.id)}" aria-label="${fav ? 'Убрать из избранного' : 'В избранное'}">${heart(fav)}</button>${disc ? `<span class="disc">−${disc}%</span>` : ''}</div>
-${availLine(p)}${rating}<div class="pc-name">${esc(p.name)}</div>${fitsMine(p) ? `<div class="fit">${ic('check', GREEN, 13, 3)}Подходит к вашему</div>` : ''}
-<div class="pc-row"><span class="pr">${money(p.price)}${p.old_price ? `<s>${money(p.old_price)}</s>` : ''}</span>
-<button class="add${added ? ' in' : ''}" data-a="add" data-x="${esc(p.id)}" aria-label="В корзину">${ic(added ? 'check' : 'plus', '#fff', 18, 2.5)}</button></div></div>`;
+<div class="pc-price"><span class="pr">${money(p.price)}${p.old_price ? `<s>${money(p.old_price)}</s>` : ''}</span></div>${rating}<div class="pc-name">${esc(p.name)}</div>${fitsMine(p) ? `<div class="fit">${ic('check', GREEN, 13, 3)}Подходит к вашему</div>` : ''}${availLine(p)}
+<button class="add wide${added ? ' in' : ''}" data-a="${added ? 'nav' : 'add'}" data-x="${added ? 'cart' : esc(p.id)}">${added ? ic('check', '#fff', 16, 2.5) + 'В корзине' : 'В корзину'}</button></div>`;
 }
 const skelCards = n => Array.from({ length: n }, () => '<div class="pc skel"><div class="pc-img"></div><div class="sk-l"></div><div class="sk-l s"></div></div>').join('');
 const errBox = (text, key) => `<div class="card errbox">${ic('help', CORAL, 22)}<span>${esc(text)}</span><button class="btn outline sm" data-a="retry" data-x="${esc(key || '')}">Повторить</button></div>`;
@@ -961,7 +960,7 @@ const VERTS = [
 ];
 const vertOn = id => { const v = VERTS.find(x => x.id === id); return !!v && (v.always || !!cfg().features[id]); };
 const verts = () => VERTS.filter(v => vertOn(v.id));
-const vertTiles = (skip = '') => `<div class="verts">${verts().filter(v => v.id !== skip).map(v => `<button class="vt tap" data-a="${v.act}" data-x="${esc(v.x)}" style="background:var(--t-${v.tint})"><b>${esc(v.name)}</b><small>${esc(v.sub)}</small><span class="v3d">${pic3d('v-' + v.id, v.icon, BLUE, 22)}</span></button>`).join('')}</div>`;
+const vertTiles = (skip = '') => `<div class="verts">${verts().filter(v => v.id !== skip).map(v => `<button class="vt vg-${v.id} tap" data-a="${v.act}" data-x="${esc(v.x)}"><b>${esc(v.name)}</b><small>${esc(v.sub)}</small><span class="v3d">${pic3d('v-' + v.id, v.icon, BLUE, 22)}</span></button>`).join('')}</div>`;
 const demoLine = () => DEMO ? '<div class="testline demo"><b>Демо-режим.</b> Всё выдумано для тестирования, заказы и заявки никуда не уходят.</div>' : '';
 const expressOn = () => vertOn('express');
 const isExpress = p => !!(p && p.express && expressOn());
@@ -1068,8 +1067,7 @@ const SCREENS = {
 <div class="row" style="gap:12px;margin-top:12px"><div class="sq c-blue">${ic(o.kind === 'repair' ? 'wrench' : 'bag', BLUE, 22)}</div>
 <div style="min-width:0;flex:1"><div class="t">${esc(orderTitle(o))}</div><div class="s">${esc(o.kind === 'repair' ? o.when || o.sub : orderSub(o))} · ${esc(o.number)}</div></div>
 ${o.status === 'ready' && o.pickup_code && !isCourier(o) ? `<span class="qrb">${ic('scan', '#fff', 18)}QR</span>` : ''}</div></button>`
-      : `<button class="card repair tap" data-a="nav" data-x="repair"><div class="row" style="gap:12px"><div class="sq c-blue">${ic('wrench', BLUE, 22)}</div>
-<div><div class="t">Ремонт телефонов</div><div class="s">Запишитесь — платите после ремонта</div></div></div></button>`;
+      : `<button class="card repair hero2 tap" data-a="nav" data-x="repair"><span class="h2t"><span class="k">Ремонт и услуги</span><b>Ремонт телефонов в Пушкино</b><span class="s">Запишитесь — платите после ремонта</span><span class="h2b">Записаться</span></span><img src="img/banners/hero-repair.webp" alt=""></button>`;
     // Истории-кружки: быстрый вход в услуги и верхние разделы — как у WB/Ozon
     const roots = all.filter(x => !x.parent_id && x.count > 0).sort((a, b) => b.count - a.count);
     const stories = roots.slice(0, 8).map(x => { const [i, cl, col, p3] = catIcon(x.name); return `<button class="story" data-a="go" data-x="list|${esc(x.id)}"><span class="sph ${cl}">${pic3d(p3, i, col, 28)}</span><span>${esc(x.name)}</span></button>`; }).join('');

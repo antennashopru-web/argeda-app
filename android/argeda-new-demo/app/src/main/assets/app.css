@@ -667,3 +667,46 @@ html.kopiya body::after { content: 'ТЕСТ · kopiya.argeda.ru'; position: fix
 .cat .c3d { right: 12px; bottom: 12px; width: 52px; height: 52px; border-radius: 16px; background: var(--t-blue); }
 .story .sph { background: var(--t-blue); }
 .story .sph .lic { color: var(--blue); }
+
+/* ---------- 1.31: ARGEDA 2.0 — один дизайн с сайтом argeda.ru (плитки, баннер, карточка товара, меню) ---------- */
+/* Цветные плитки разделов с белым линейным значком — те же, что на сайте */
+.vt { color: #fff; border: 0; box-shadow: 0 4px 14px var(--shadow2); }
+.vt b { margin-top: auto; color: #fff; }
+.vt small { color: rgba(255,255,255,.86); max-width: 100%; }
+.vt .v3d { position: absolute; left: 10px; top: 10px; right: auto; bottom: auto; width: 32px; height: 32px; border-radius: 10px; background: rgba(255,255,255,.2); }
+.vt .v3d .lic { color: #fff; }
+.vg-goods { background: linear-gradient(135deg, #1668D9, #0E2A47); }
+.vg-services { background: linear-gradient(135deg, #7A5AF0, #4B2FC4); }
+.vg-food { background: linear-gradient(135deg, #1FA866, #0C7A45); }
+.vg-express { background: linear-gradient(135deg, #FF7A45, #D9481A); }
+.vg-realty { background: linear-gradient(135deg, #2AA7C9, #136C96); }
+.vg-hotels { background: linear-gradient(135deg, #E5A22B, #B8720E); }
+/* Баннер «Ремонт телефонов» — тёмный с фото, как на сайте */
+.repair.hero2 { display: flex; padding: 0; overflow: hidden; min-height: 150px; border-radius: 20px; background: linear-gradient(120deg, #12365C, #0E2A47); color: #fff; box-shadow: none; }
+.hero2 .h2t { flex: 1; min-width: 0; padding: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.hero2 .k { font: 700 11.5px 'Manrope'; color: #7FD3F2; }
+.hero2 b { font: 800 18px/1.2 'Manrope'; color: #fff; }
+.hero2 .s { font: 500 12.5px/1.35 'Manrope'; color: rgba(255,255,255,.85); margin: 0 0 6px; white-space: normal; }
+.hero2 .h2b { margin-top: auto; background: #fff; color: #0E2A47; font: 700 13px 'Manrope'; padding: 9px 14px; border-radius: 12px; }
+.hero2 img { width: 36%; object-fit: cover; flex: none; }
+/* Карточка товара: фото, цена, название, наличие меткой, кнопка «В корзину» на всю ширину */
+.pc { border-radius: 18px; padding: 8px; }
+.pc-img { border-radius: 12px; }
+.pc-price { padding: 8px 4px 0; }
+.pc .pr { font: 800 17px 'Manrope'; color: var(--ink); }
+.pc .rate, .pc-name, .pc .fit { margin-left: 4px; margin-right: 4px; }
+.pc-name { height: auto; min-height: 34px; -webkit-line-clamp: 2; margin-top: 3px; }
+.pc .av { align-self: flex-start; margin: 6px 4px 0; padding: 3px 8px; border-radius: 8px; font: 700 11px 'Manrope'; }
+.pc .av::before { display: none; }
+.pc .av.today { background: var(--t-green); }
+.pc .av.exp { background: var(--t-coral); }
+.pc .av.pre { background: var(--t-amber); }
+.pc .av.none { background: var(--soft); }
+.add.wide { width: 100%; height: 36px; margin-top: auto; border-radius: 11px; gap: 6px; color: #fff; font: 700 13.5px 'Manrope'; }
+.pc { justify-content: flex-start; }
+.pc > .add.wide { margin-top: auto; }
+.pc .pr s { display: inline; margin: 0 0 0 6px; }
+.pc-name + .add.wide { margin-top: 8px; }
+.pc > .av { margin-bottom: 8px; }
+/* Нижнее меню: активная вкладка — фирменный синий, как на сайте */
+.dk.on { background: #1668D9; }
