@@ -658,3 +658,12 @@ html.kopiya body::after { content: 'ТЕСТ · kopiya.argeda.ru'; position: fix
 .cat > span:last-child { position: relative; z-index: 1; max-width: 100%; }
 .cat .c3d { position: absolute; right: -2px; bottom: -4px; width: 78px; height: 78px; display: flex; align-items: center; justify-content: center; }
 .cat .c3d img.i3d { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(14,42,71,.14)); }
+
+/* ---------- 1.30: чёткие линейные значки вместо объёмных картинок (одна толщина линии, фирменный синий) ---------- */
+.lic { display: block; color: var(--blue); }
+.vt .v3d { right: 10px; bottom: 10px; width: 40px; height: 40px; border-radius: 12px; background: var(--card, #fff); }
+.vt .v3d .lic { color: var(--blue); }
+.vt:active .v3d { transform: none; }
+.cat .c3d { right: 12px; bottom: 12px; width: 52px; height: 52px; border-radius: 16px; background: var(--t-blue); }
+.story .sph { background: var(--t-blue); }
+.story .sph .lic { color: var(--blue); }
