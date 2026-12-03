@@ -813,7 +813,7 @@ function bannerHtml(b) {
   const deco = b.img ? '' : `<span class="wm">${PETAL_SVG(150)}</span><span class="pin">${ic('pin', '#fff', 30)}</span>`;
   return `<button class="promo tap" data-a="banner" data-x="${esc(b.key)}" style="${bg}">${deco}<span class="pill glass">${esc(b.kicker)}</span><div class="h">${esc(b.h)}</div><div class="p">${esc(b.p)}</div></button>`;
 }
-// Значок категории: [ключ в названии, запасной значок, фон, цвет, объёмная картинка img/3d/<имя>.webp]
+// Значок категории: [ключ в названии, запасной значок, фон, цвет, имя линейного значка в LINE]
 const CAT_ICONS = [['пульт', 'remote', 'c-blue', BLUE, 'c-remote'], ['антенн', 'remote', 'c-blue', BLUE, 'c-tv'], ['тв', 'remote', 'c-blue', BLUE, 'c-tv'],
   ['телевиз', 'remote', 'c-blue', BLUE, 'c-tv'], ['спутник', 'dish', 'c-blue', BLUE, 'c-sat'], ['триколор', 'dish', 'c-blue', BLUE, 'c-sat'],
   ['диспле', 'phone-dev', 'c-violet', VIOLET, 'c-display'], ['экран', 'phone-dev', 'c-violet', VIOLET, 'c-display'], ['аккумул', 'battery', 'c-green', GREEN, 'c-battery'],
@@ -832,8 +832,44 @@ function catIcon(name) {
   const hit = CAT_ICONS.find(([k]) => n.includes(k));
   return hit ? hit.slice(1) : ['grid', 'c-blue', BLUE, 'c-grid'];
 }
-// Объёмная картинка категории; если файла нет — обычный значок
-const pic3d = (name, i, col, size) => name ? `<img class="i3d" src="img/3d/${name}.webp" alt="" loading="lazy" onerror="this.outerHTML=this.dataset.f" data-f="${esc(ic(i, col, size))}">` : ic(i, col, size);
+// Значки разделов и категорий: чёткие линейные, один стиль (Lucide, лицензия ISC — docs/ikonki.md).
+// Раньше здесь были объёмные «мультяшные» картинки img/3d/*.webp — убраны в 1.30.
+const LINE = {
+  'c-tv': '<path d="m17 2-5 5-5-5" /><rect width="20" height="15" x="2" y="7" rx="2" />',
+  'c-sat': '<path d="M18 12a6 6 0 0 0-6-6" /><path d="M2.824 10.459a8 8 0 0 0 10.717 10.717c.558-.276.623-1.012.183-1.452l-9.448-9.448c-.44-.44-1.176-.375-1.452.183" /><path d="M22 12A10 10 0 0 0 12 2" /><path d="m9 15 4-4" />',
+  'c-display': '<path d="M5 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2h-4.4" /><path d="M7 18h.01" /><rect x="3" y="8" width="8" height="14" rx="2" />',
+  'c-battery': '<path d="M10 10v4" /><path d="M14 10v4" /><path d="M22 14v-4" /><path d="M6 10v4" /><rect x="2" y="6" width="16" height="12" rx="2" />',
+  'c-parts': '<path d="M12 20v2" /><path d="M12 2v2" /><path d="M17 20v2" /><path d="M17 2v2" /><path d="M2 12h2" /><path d="M2 17h2" /><path d="M2 7h2" /><path d="M20 12h2" /><path d="M20 17h2" /><path d="M20 7h2" /><path d="M7 20v2" /><path d="M7 2v2" /><rect x="4" y="4" width="16" height="16" rx="2" /><rect x="8" y="8" width="8" height="8" rx="1" />',
+  'c-charger': '<path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z" /><path d="m2 22 3-3" /><path d="M7.5 13.5 10 11" /><path d="M10.5 16.5 13 14" /><path d="m18 3-4 4h6l-4 4" />',
+  'c-access': '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />',
+  'c-tools': '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z" />',
+  'c-home': '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />',
+  'c-audio': '<rect width="16" height="20" x="4" y="2" rx="2" /><path d="M12 6h.01" /><circle cx="12" cy="14" r="4" /><path d="M12 14h.01" />',
+  'c-pc': '<path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z" /><path d="M20.054 15.987H3.946" />',
+  'c-electric': '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" /><path d="M9 18h6" /><path d="M10 22h4" />',
+  'c-phone': '<rect x="6" y="2" width="12" height="20" rx="2" ry="2" /><path d="M12 18h.01" />',
+  'c-security': '<path d="M16.75 12h3.632a1 1 0 0 1 .894 1.447l-2.034 4.069a1 1 0 0 1-1.708.134l-2.124-2.97" /><path d="M17.106 9.053a1 1 0 0 1 .447 1.341l-3.106 6.211a1 1 0 0 1-1.342.447L3.61 12.3a2.92 2.92 0 0 1-1.3-3.91L3.69 5.6a2.92 2.92 0 0 1 3.92-1.3z" /><path d="M2 19h3.76a2 2 0 0 0 1.8-1.1L9 15" /><path d="M2 21v-4" /><path d="M7 9h.01" />',
+  'c-climate': '<path d="M18 17.5a2.5 2.5 0 1 1-4 2.03V12" /><path d="M6 12H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><path d="M6 8h12" /><path d="M6.6 15.572A2 2 0 1 0 10 17v-5" />',
+  'c-food': '<path d="m15 11-1 9" /><path d="m19 11-4-7" /><path d="M2 11h20" /><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4" /><path d="M4.5 15.5h15" /><path d="m5 11 4-7" /><path d="m9 11 1 9" />',
+  'c-tea': '<path d="M10 2v2" /><path d="M14 2v2" /><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1" /><path d="M6 2v2" />',
+  'c-sport': '<path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z" /><path d="m2.5 21.5 1.4-1.4" /><path d="m20.1 3.9 1.4-1.4" /><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z" /><path d="m9.6 14.4 4.8-4.8" />',
+  'c-build': '<path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9" /><path d="m18 15 4-4" /><path d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5" />',
+  'c-garden': '<path d="M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3" /><path d="M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4" /><path d="M5 21h14" />',
+  'c-auto': '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" /><circle cx="7" cy="17" r="2" /><path d="M9 17h6" /><circle cx="17" cy="17" r="2" />',
+  'c-kids': '<path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2" /><rect x="14" y="2" width="8" height="8" rx="1" />',
+  'c-equip': '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" /><path d="M12 22V12" /><polyline points="3.29 7 12 12 20.71 7" /><path d="m7.5 4.27 9 5.15" />',
+  'c-sale': '<path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76" /><path d="m15 9-6 6" /><path d="M9 9h.01" /><path d="M15 15h.01" />',
+  'c-grid': '<rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" />',
+  'v-goods': '<path d="M16 10a4 4 0 0 1-8 0" /><path d="M3.103 6.034h17.794" /><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z" />',
+  'v-services': '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z" />',
+  'v-food': '<path d="m15 11-1 9" /><path d="m19 11-4-7" /><path d="M2 11h20" /><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4" /><path d="M4.5 15.5h15" /><path d="m5 11 4-7" /><path d="m9 11 1 9" />',
+  'v-express': '<path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z" />',
+  'v-realty': '<path d="M10 12h4" /><path d="M10 8h4" /><path d="M14 21v-3a2 2 0 0 0-4 0v3" /><path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2" /><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" />',
+  'v-hotels': '<path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8" /><path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4" /><path d="M12 4v6" /><path d="M2 18h20" />',
+  'c-remote': '<rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="7" r="1.5"/><path d="M10 12h.01M14 12h.01M10 16h.01M14 16h.01"/>'
+};
+const lineIc = (name, size) => `<svg class="lic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LINE[name]}</svg>`;
+const pic3d = (name, i, col, size) => LINE[name] ? lineIc(name, size) : ic(i, BLUE, size, 1.75);
 const count = n => n.toLocaleString('ru-RU') + ' ' + plural(n, 'товар', 'товара', 'товаров');
 // «среди 35 421 товара», «среди 35 427 товаров»
 const countGen = n => n.toLocaleString('ru-RU') + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'товара' : 'товаров');
@@ -892,7 +928,7 @@ const searchFltCount = () => filtersOn() ? (ui.flt.today ? 1 : 0) + (+ui.flt.pmi
 // В плитке раздела — фото самого популярного товара: узнаётся быстрее значка
 function catThumb(c) {
   const [i0, , c0, p0] = catIcon(c.name);
-  if (p0 !== 'c-grid') return `<span class="c3d">${pic3d(p0, i0, c0, 30)}</span>`;
+  if (p0 !== 'c-grid') return `<span class="c3d">${pic3d(p0, i0, c0, 28)}</span>`;
   const d = need('ci:' + c.id, `/catalog/products?category=${encodeURIComponent(c.id)}&limit=1`, DAY, true);
   const p = d && d.items && d.items[0];
   if (p && p.image) return `<span class="ph">${img(p.image)}</span>`;
@@ -925,7 +961,7 @@ const VERTS = [
 ];
 const vertOn = id => { const v = VERTS.find(x => x.id === id); return !!v && (v.always || !!cfg().features[id]); };
 const verts = () => VERTS.filter(v => vertOn(v.id));
-const vertTiles = (skip = '') => `<div class="verts">${verts().filter(v => v.id !== skip).map(v => `<button class="vt tap" data-a="${v.act}" data-x="${esc(v.x)}" style="background:var(--t-${v.tint})"><b>${esc(v.name)}</b><small>${esc(v.sub)}</small><span class="v3d">${pic3d('v-' + v.id, v.icon, BLUE, 30)}</span></button>`).join('')}</div>`;
+const vertTiles = (skip = '') => `<div class="verts">${verts().filter(v => v.id !== skip).map(v => `<button class="vt tap" data-a="${v.act}" data-x="${esc(v.x)}" style="background:var(--t-${v.tint})"><b>${esc(v.name)}</b><small>${esc(v.sub)}</small><span class="v3d">${pic3d('v-' + v.id, v.icon, BLUE, 22)}</span></button>`).join('')}</div>`;
 const demoLine = () => DEMO ? '<div class="testline demo"><b>Демо-режим.</b> Всё выдумано для тестирования, заказы и заявки никуда не уходят.</div>' : '';
 const expressOn = () => vertOn('express');
 const isExpress = p => !!(p && p.express && expressOn());
@@ -1036,7 +1072,7 @@ ${o.status === 'ready' && o.pickup_code && !isCourier(o) ? `<span class="qrb">${
 <div><div class="t">Ремонт телефонов</div><div class="s">Запишитесь — платите после ремонта</div></div></div></button>`;
     // Истории-кружки: быстрый вход в услуги и верхние разделы — как у WB/Ozon
     const roots = all.filter(x => !x.parent_id && x.count > 0).sort((a, b) => b.count - a.count);
-    const stories = roots.slice(0, 8).map(x => { const [i, cl, col, p3] = catIcon(x.name); return `<button class="story" data-a="go" data-x="list|${esc(x.id)}"><span class="sph ${cl}">${pic3d(p3, i, col, 24)}</span><span>${esc(x.name)}</span></button>`; }).join('');
+    const stories = roots.slice(0, 8).map(x => { const [i, cl, col, p3] = catIcon(x.name); return `<button class="story" data-a="go" data-x="list|${esc(x.id)}"><span class="sph ${cl}">${pic3d(p3, i, col, 28)}</span><span>${esc(x.name)}</span></button>`; }).join('');
     // Сервер может прислать свои баннеры (картинка + действие); старые «баннеры-товары» не показываем
     SRV_BANNERS = h ? (h.banners || []).filter(b => b.image && b.action).map((b, i) => ({ key: 'srv:' + i, img: b.image, kicker: b.kicker || 'ARGEDA', h: b.title, p: b.subtitle || '', action: b.action })) : [];
     const banners = `<div class="banners">${SRV_BANNERS.concat(bannerList()).map(bannerHtml).join('')}</div>`;
