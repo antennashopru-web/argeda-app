@@ -20,8 +20,8 @@ android {
     defaultConfig {
         minSdk 29
         targetSdk 35
-        versionCode 15
-        versionName '1.14'
+        versionCode 16
+        versionName '1.15'
         // Песочница — отдельная сборка (см. sandbox ниже); у живых кабинетов выключено
         buildConfigField 'boolean', 'SANDBOX', 'false'
     }
@@ -95,8 +95,9 @@ android {
             buildConfigField 'String', 'START_PATH', '"/"'
             resValue 'string', 'app_name', 'ARGEDA Админ'
         }
-        // CRM сотрудников: раздел argeda.ru/crm (смены, зарплата, штрафы, задачи, фотоотчёты, общий чат).
-        // Ссылки открываются в приложении только для путей /crm…, остальной argeda.ru остаётся покупательскому приложению.
+        // CRM сотрудников (смены, зарплата, штрафы, задачи, фотоотчёты, общий чат). С 1.15 — свои экраны на Kotlin
+        // (src/crm: CrmActivity), данные хранятся в телефоне и синхронизируются с сервером ARGEDA через /api/app/v1/crm,
+        // поэтому работает и без интернета. Страницы сайта argeda.ru/crm приложение больше не показывает.
         crm {
             dimension 'cabinet'
             applicationId 'ru.argeda.crm'
