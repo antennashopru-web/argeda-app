@@ -8,7 +8,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:data="https://argeda.ru/crm/schedule?utm_source=crm_app"
-            android:targetClass="ru.argeda.cabinet.MainActivity"
+            android:targetClass="ru.argeda.cabinet.crm.CrmActivity"
             android:targetPackage="ru.argeda.crm" />
     </shortcut>
     <shortcut
@@ -18,7 +18,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:data="https://argeda.ru/crm/tasks?utm_source=crm_app"
-            android:targetClass="ru.argeda.cabinet.MainActivity"
+            android:targetClass="ru.argeda.cabinet.crm.CrmActivity"
             android:targetPackage="ru.argeda.crm" />
     </shortcut>
     <shortcut
@@ -28,7 +28,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:data="https://argeda.ru/crm/reports?utm_source=crm_app"
-            android:targetClass="ru.argeda.cabinet.MainActivity"
+            android:targetClass="ru.argeda.cabinet.crm.CrmActivity"
             android:targetPackage="ru.argeda.crm" />
     </shortcut>
     <shortcut
@@ -38,7 +38,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:data="https://argeda.ru/crm/chat?utm_source=crm_app"
-            android:targetClass="ru.argeda.cabinet.MainActivity"
+            android:targetClass="ru.argeda.cabinet.crm.CrmActivity"
             android:targetPackage="ru.argeda.crm" />
     </shortcut>
 </shortcuts>
