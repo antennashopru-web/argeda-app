@@ -13,7 +13,7 @@
 ## Скачать
 
 Готовые APK — в [Releases](https://github.com/antennashopru-web/argeda-app/releases/latest):
-`argeda.apk` (покупателям), `argeda-seller.apk`, `argeda-pvz.apk`, `argeda-courier.apk`, `argeda-admin.apk`.
+`argeda.apk` (покупателям), `argeda-seller.apk`, `argeda-pvz.apk`, `argeda-courier.apk`, `argeda-admin.apk`, `argeda-crm.apk` (CRM сотрудников).
 
 Установленные приложения сами проверяют новую версию здесь же и предлагают обновиться (`docs/avtoobnovlenie.md`).
 
