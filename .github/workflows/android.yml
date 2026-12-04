@@ -1,5 +1,5 @@
 # Сборка и подпись APK ARGEDA в GitHub Actions.
-# Каждый push в main (или запуск вручную) проверяет код (lint), собирает покупательское приложение, «ARGEDA Тест», четыре кабинета и Песочницу,
+# Каждый push в main (или запуск вручную) проверяет код (lint), собирает покупательское приложение, «ARGEDA Тест», четыре кабинета, CRM сотрудников и Песочницу,
 # подписывает их ключом из секретов репозитория и выкладывает в Releases вместе с version.json.
 # Приложения читают version.json и качают APK по ссылкам releases/latest/download/… — сервер не нужен.
 # Ключ: создаётся workflow «Создать ключ подписи» (klyuch.yml) и лежит зашифрованным в signing/, пароль — секрет SIGNING_PASSWORD.
@@ -122,7 +122,7 @@ jobs:
           cd "$BUYER" && chmod +x gradlew
           ./gradlew --no-daemon lintLiveRelease lintKopiyaRelease
           cd "$GITHUB_WORKSPACE/$CABINETS" && chmod +x gradlew
-          ./gradlew --no-daemon lintSellerRelease lintPvzRelease lintCourierRelease lintAdminRelease lintSandboxRelease
+          ./gradlew --no-daemon lintSellerRelease lintPvzRelease lintCourierRelease lintAdminRelease lintCrmRelease lintSandboxRelease
           cd "$GITHUB_WORKSPACE"
           for f in "$BUYER"/app/build/reports/lint-results-*.txt "$CABINETS"/app/build/reports/lint-results-*.txt; do
             echo "$(basename "$f"): $(tail -1 "$f")"
@@ -143,10 +143,10 @@ jobs:
           cd "$BUYER" && chmod +x gradlew
           ./gradlew --no-daemon assembleLiveRelease assembleKopiyaRelease
 
-      - name: Кабинеты (продавец, пункт, курьер, админ) и Песочница
+      - name: Кабинеты (продавец, пункт, курьер, админ, CRM) и Песочница
         run: |
           cd "$CABINETS" && chmod +x gradlew
-          ./gradlew --no-daemon assembleSellerRelease assemblePvzRelease assembleCourierRelease assembleAdminRelease assembleSandboxRelease
+          ./gradlew --no-daemon assembleSellerRelease assemblePvzRelease assembleCourierRelease assembleAdminRelease assembleCrmRelease assembleSandboxRelease
 
       - name: Собрать файлы и проверить
         id: out
@@ -164,7 +164,7 @@ jobs:
           pick() { f=$(ls "$1"/*.apk | grep -v unsigned | head -1); [ -n "$f" ] || f=$(ls "$1"/*.apk | head -1); echo "$f"; }
           cp "$(pick "$BUYER/app/build/outputs/apk/live/release")" out/argeda.apk
           cp "$(pick "$BUYER/app/build/outputs/apk/kopiya/release")" out/argeda-test.apk
-          for cab in seller pvz courier admin sandbox; do
+          for cab in seller pvz courier admin crm sandbox; do
             cp "$(pick "$CABINETS/app/build/outputs/apk/$cab/release")" "out/argeda-$cab.apk"
           done
           # Демо-данные (выдуманные товары, отзывы, квартиры, гостиницы): в «ARGEDA Тест» всегда
@@ -188,6 +188,7 @@ jobs:
             "pvz":     { "code": $CAB_CODE, "name": "$CAB_VER", "min": $CMIN, "url": "$D/argeda-pvz.apk" },
             "courier": { "code": $CAB_CODE, "name": "$CAB_VER", "min": $CMIN, "url": "$D/argeda-courier.apk" },
             "admin":   { "code": $CAB_CODE, "name": "$CAB_VER", "min": $CMIN, "url": "$D/argeda-admin.apk" },
+            "crm":     { "code": $CAB_CODE, "name": "$CAB_VER", "min": $CMIN, "url": "$D/argeda-crm.apk" },
             "sandbox": { "code": $CAB_CODE, "name": "$CAB_VER", "min": $CMIN, "url": "$D/argeda-sandbox.apk" }
           }
           JSON
@@ -214,7 +215,7 @@ jobs:
             |---|---|---|
             | argeda.apk — покупательское | ${{ steps.ver.outputs.buyer }} | ${{ steps.ver.outputs.buyer_code }} |
             | argeda-test.apk — «ARGEDA Тест»: покупательское на копии сайта kopiya.argeda.ru | ${{ steps.ver.outputs.buyer }} | ${{ steps.ver.outputs.buyer_code }} |
-            | argeda-seller.apk, argeda-pvz.apk, argeda-courier.apk, argeda-admin.apk — кабинеты | ${{ steps.ver.outputs.cab }} | ${{ steps.ver.outputs.cab_code }} |
+            | argeda-seller.apk, argeda-pvz.apk, argeda-courier.apk, argeda-admin.apk, argeda-crm.apk — кабинеты и CRM сотрудников | ${{ steps.ver.outputs.cab }} | ${{ steps.ver.outputs.cab_code }} |
             | argeda-sandbox.apk — Песочница: покупатель и все кабинеты на копии сайта kopiya.argeda.ru | ${{ steps.ver.outputs.cab }} | ${{ steps.ver.outputs.cab_code }} |
 
             Приложения обновляются сами из этого релиза (ссылки `releases/latest/download/…`). Подробно — `docs/avtoobnovlenie.md`.

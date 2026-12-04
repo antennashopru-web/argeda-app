@@ -20,8 +20,8 @@ android {
     defaultConfig {
         minSdk 29
         targetSdk 35
-        versionCode 14
-        versionName '1.13'
+        versionCode 15
+        versionName '1.14'
         // Песочница — отдельная сборка (см. sandbox ниже); у живых кабинетов выключено
         buildConfigField 'boolean', 'SANDBOX', 'false'
     }
@@ -55,14 +55,14 @@ android {
         }
     }
 
-    // Один код — четыре кабинета и Песочница. Разновидность выбирает кабинет.
+    // Один код — пять кабинетов (продавец, пункт, курьер, админ, CRM) и Песочница. Разновидность выбирает кабинет.
     // Копии кабинетов для kopiya.argeda.ru (до 1.6) заменены одним приложением «ARGEDA Песочница».
     flavorDimensions = ['cabinet']
     productFlavors {
         seller {
             dimension 'cabinet'
             applicationId 'ru.argeda.seller'
-            manifestPlaceholders = [cabinetHost: 'seller.argeda.ru']
+            manifestPlaceholders = [cabinetHost: 'seller.argeda.ru', cabinetPath: '/']
             buildConfigField 'String', 'CABINET', '"seller"'
             buildConfigField 'String', 'HOST', '"seller.argeda.ru"'
             buildConfigField 'String', 'START_PATH', '"/"'
@@ -71,7 +71,7 @@ android {
         pvz {
             dimension 'cabinet'
             applicationId 'ru.argeda.pvz'
-            manifestPlaceholders = [cabinetHost: 'pvz.argeda.ru']
+            manifestPlaceholders = [cabinetHost: 'pvz.argeda.ru', cabinetPath: '/']
             buildConfigField 'String', 'CABINET', '"pvz"'
             buildConfigField 'String', 'HOST', '"pvz.argeda.ru"'
             buildConfigField 'String', 'START_PATH', '"/"'
@@ -80,7 +80,7 @@ android {
         courier {
             dimension 'cabinet'
             applicationId 'ru.argeda.courier'
-            manifestPlaceholders = [cabinetHost: 'courier.argeda.ru']
+            manifestPlaceholders = [cabinetHost: 'courier.argeda.ru', cabinetPath: '/']
             buildConfigField 'String', 'CABINET', '"courier"'
             buildConfigField 'String', 'HOST', '"courier.argeda.ru"'
             buildConfigField 'String', 'START_PATH', '"/"'
@@ -89,18 +89,29 @@ android {
         admin {
             dimension 'cabinet'
             applicationId 'ru.argeda.admin'
-            manifestPlaceholders = [cabinetHost: 'admin.argeda.ru']
+            manifestPlaceholders = [cabinetHost: 'admin.argeda.ru', cabinetPath: '/']
             buildConfigField 'String', 'CABINET', '"admin"'
             buildConfigField 'String', 'HOST', '"admin.argeda.ru"'
             buildConfigField 'String', 'START_PATH', '"/"'
             resValue 'string', 'app_name', 'ARGEDA Админ'
+        }
+        // CRM сотрудников: раздел argeda.ru/crm (смены, зарплата, штрафы, задачи, фотоотчёты, общий чат).
+        // Ссылки открываются в приложении только для путей /crm…, остальной argeda.ru остаётся покупательскому приложению.
+        crm {
+            dimension 'cabinet'
+            applicationId 'ru.argeda.crm'
+            manifestPlaceholders = [cabinetHost: 'argeda.ru', cabinetPath: '/crm']
+            buildConfigField 'String', 'CABINET', '"crm"'
+            buildConfigField 'String', 'HOST', '"argeda.ru"'
+            buildConfigField 'String', 'START_PATH', '"/crm"'
+            resValue 'string', 'app_name', 'ARGEDA CRM'
         }
         // Песочница для проверок: покупатель и все кабинеты, только на копии сайта kopiya.argeda.ru.
         // Живой сайт из неё не открывается, сверху всегда оранжевая полоса «Песочница».
         sandbox {
             dimension 'cabinet'
             applicationId 'ru.argeda.sandbox'
-            manifestPlaceholders = [cabinetHost: 'kopiya.argeda.ru']
+            manifestPlaceholders = [cabinetHost: 'kopiya.argeda.ru', cabinetPath: '/']
             buildConfigField 'String', 'CABINET', '"sandbox"'
             buildConfigField 'String', 'HOST', '"kopiya.argeda.ru"'
             buildConfigField 'String', 'START_PATH', '"/"'

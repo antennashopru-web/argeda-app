@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sc_schedule">Смены</string>
+    <string name="sc_tasks">Задачи</string>
+    <string name="sc_reports">Фотоотчёт</string>
+    <string name="sc_chat">Чат</string>
+</resources>

@@ -3,7 +3,7 @@ package ru.argeda.cabinet
 import java.util.Locale
 
 /**
- * Адреса кабинета. Какой кабинет — решает сборка (BuildConfig): seller, pvz, courier, admin или sandbox
+ * Адреса кабинета. Какой кабинет — решает сборка (BuildConfig): seller, pvz, courier, admin, crm или sandbox
  * (Песочница на копии сайта kopiya.argeda.ru). Пути разделов для ярлыков лежат в res/xml/shortcuts.xml
  * своей разновидности.
  */
@@ -14,7 +14,7 @@ internal object Links {
     val BASE = "https://$HOST"
     /** Корень кабинета на живом сайте. В Песочнице корень зависит от выбранной роли — см. MainActivity.home(). */
     val ROOT = BASE + BuildConfig.START_PATH
-    val HOME = ROOT + (if (ROOT.endsWith("/")) "" else "/") + "?utm_source=" + BuildConfig.CABINET + "_app"
+    val HOME = ROOT + "?utm_source=" + BuildConfig.CABINET + "_app"
     /** Что нового в кабинете: счётчики для уведомлений. Описание в docs/cabinet-apps.md. */
     val BADGE = "$BASE/api/app/badge?cabinet=" + BuildConfig.CABINET
     /** Куда отправлять отчёты о вылетах (CrashLog): один адрес на все приложения, в Песочнице — копия сайта. */
@@ -22,7 +22,7 @@ internal object Links {
 
     /**
      * Сайты, которые открываются внутри кабинета. Только свои: магазин и кабинеты. Остальные поддомены argeda.ru
-     * (crm., ai., world., estate. и любые новые) — чужие проекты, они уходят в браузер и не видят мост приложения.
+     * (crm., ai., world., estate. и любые новые; CRM сотрудников открывается по адресу argeda.ru/crm) — чужие проекты, они уходят в браузер и не видят мост приложения.
      * В Песочнице — только копия сайта.
      */
     private val OURS = setOf(

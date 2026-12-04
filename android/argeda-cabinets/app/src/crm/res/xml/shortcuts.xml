@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ярлыки при долгом нажатии на иконку CRM -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="schedule"
+        android:shortcutShortLabel="@string/sc_schedule">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://argeda.ru/crm/schedule?utm_source=crm_app"
+            android:targetClass="ru.argeda.cabinet.MainActivity"
+            android:targetPackage="ru.argeda.crm" />
+    </shortcut>
+    <shortcut
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="tasks"
+        android:shortcutShortLabel="@string/sc_tasks">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://argeda.ru/crm/tasks?utm_source=crm_app"
+            android:targetClass="ru.argeda.cabinet.MainActivity"
+            android:targetPackage="ru.argeda.crm" />
+    </shortcut>
+    <shortcut
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="reports"
+        android:shortcutShortLabel="@string/sc_reports">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://argeda.ru/crm/reports?utm_source=crm_app"
+            android:targetClass="ru.argeda.cabinet.MainActivity"
+            android:targetPackage="ru.argeda.crm" />
+    </shortcut>
+    <shortcut
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="chat"
+        android:shortcutShortLabel="@string/sc_chat">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://argeda.ru/crm/chat?utm_source=crm_app"
+            android:targetClass="ru.argeda.cabinet.MainActivity"
+            android:targetPackage="ru.argeda.crm" />
+    </shortcut>
+</shortcuts>

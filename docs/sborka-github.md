@@ -1,7 +1,7 @@
 # Сборка APK в GitHub Actions
 
 Каждый push в `main` (изменения в `android/argeda-new-demo` или `android/argeda-cabinets`) запускает
-`.github/workflows/android.yml`: собираются покупательское приложение и четыре кабинета (продавец, пункт, курьер, админ),
+`.github/workflows/android.yml`: собираются покупательское приложение и кабинеты (продавец, пункт, курьер, админ, CRM сотрудников),
 подписываются релизным ключом и выкладываются в **Releases** вместе с `version.json`.
 Запустить вручную: вкладка Actions → «Сборка APK» → Run workflow.
 
@@ -29,7 +29,7 @@
 
 1. Поднять `versionCode`/`versionName` в `app/build.gradle` нужного приложения (покупательское и кабинеты независимы).
 2. Push в `main` (или слить PR). Через ~5 минут в Releases появится `v<покупательское>-c<кабинеты>` с файлами
-   `argeda.apk`, `argeda-seller.apk`, `argeda-pvz.apk`, `argeda-courier.apk`, `argeda-admin.apk`, `version.json`.
+   `argeda.apk`, `argeda-seller.apk`, `argeda-pvz.apk`, `argeda-courier.apk`, `argeda-admin.apk`, `argeda-crm.apk`, `version.json`.
 3. Больше ничего: приложения у людей читают `version.json` из последнего релиза и предлагают обновиться
    (см. `docs/avtoobnovlenie.md`).
 
