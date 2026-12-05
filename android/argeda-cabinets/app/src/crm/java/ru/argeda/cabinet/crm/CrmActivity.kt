@@ -70,6 +70,8 @@ class CrmActivity : Activity() {
     private val drafts = HashMap<String, File>()
     private var monthView: JSONObject? = null
     private var personView: Long = 0
+    /** Подраздел главной у руководителя: «points» — точки. */
+    private var sub: String? = null
 
     private val c get() = this
 
@@ -251,6 +253,7 @@ class CrmActivity : Activity() {
         Store.takeNotices(this).forEach { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
         val v = when {
             tab == "people" && personView != 0L -> personScreen(personView)
+            tab == "home" && sub == "points" && isManager() -> pointsScreen()
             tab == "home" -> homeScreen()
             tab == "tasks" -> tasksScreen()
             tab == "reports" -> reportsScreen()
@@ -273,7 +276,7 @@ class CrmActivity : Activity() {
             val t = Ui.text(this, if (count > 0) "$label · $count" else label, 12f, if (key == tab) Color.WHITE else Color.parseColor("#9FB3CC"), key == tab).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 10))
-                setOnClickListener { tab = key; personView = 0; monthView = null; render() }
+                setOnClickListener { tab = key; personView = 0; monthView = null; sub = null; render() }
             }
             nav.addView(t, Ui.weight())
         }
@@ -310,7 +313,7 @@ class CrmActivity : Activity() {
                 online = r.online
                 lastError = if (r.online) r.message else null
                 if (r.loggedOut) {
-                    signOutLocal("Вход устарел или закрыт. Войдите снова.")
+                    signOutKeep("Вход устарел или закрыт. Войдите снова.")
                     return@post
                 }
                 if (!r.online && Store.pending(this).isNotEmpty()) CrmJob.sendWhenOnline(this)
@@ -352,7 +355,16 @@ class CrmActivity : Activity() {
             err.text = ""
             bg.execute {
                 val msg = try {
-                    Store.setToken(c, Api.login(ph, pw))
+                    val token = Api.login(ph, pw)
+                    // В телефоне остались неотправленные действия (вход устарел, пароль сменили). Отправим их,
+                    // только если вошёл тот же человек: чужие отметки не должны уйти под другим именем.
+                    val prevId = Store.data(c)?.optJSONObject("me")?.optLong("id") ?: 0L
+                    if (Store.outbox(c).isNotEmpty() && Api.sync(token, null).optJSONObject("me")?.optLong("id") != prevId) {
+                        val lost = Store.outbox(c).size
+                        Store.clearAll(c)
+                        Store.addNotice(c, "Неотправленные действия прежнего входа ($lost) удалены: вошёл другой сотрудник")
+                    }
+                    Store.setToken(c, token)
                     Sync.run(c)
                     null
                 } catch (e: ApiException) {
@@ -375,6 +387,19 @@ class CrmActivity : Activity() {
         addView(Ui.muted(c, "Вход — по телефону и паролю, который выдал руководитель. Тот же, что на сайте CRM."))
         addView(Ui.space(c, 24))
         addView(Ui.muted(c, "Версия " + BuildConfig.VERSION_NAME, 12f))
+    }
+
+    /**
+     * Вход закрыт сервером (устарел, сменили пароль). Неотправленное не стираем: оно уйдёт, когда тот же сотрудник
+     * войдёт снова. Стираем всё только при ручном «Выйти» или если очередь пуста.
+     */
+    private fun signOutKeep(message: String) {
+        if (Store.outbox(this).isEmpty()) { signOutLocal(message); return }
+        CrmJob.cancel(this)
+        Store.setToken(this, null)
+        tab = "home"
+        render()
+        Toast.makeText(this, message + " Неотправленные действия сохранены и уйдут после входа.", Toast.LENGTH_LONG).show()
     }
 
     private fun signOutLocal(message: String?) {
@@ -426,8 +451,116 @@ class CrmActivity : Activity() {
                 Updater.checkNow(this@CrmActivity, VERSIONS, BuildConfig.CABINET, BuildConfig.VERSION_CODE)
             }, Ui.weight().apply { leftMargin = Ui.dp(c, 8) })
             addView(r, Ui.fill().apply { topMargin = Ui.dp(c, 10) })
-            addView(Ui.button(c, "Выйти", false) { signOut() }, Ui.fill().apply { topMargin = Ui.dp(c, 8) })
+            if (isManager()) {
+                val m = Ui.row(c)
+                m.addView(Ui.button(c, "Точки", false) { sub = "points"; render() }, Ui.weight())
+                if (isOwner()) m.addView(Ui.button(c, "Настройки CRM", false) { settingsDialog() }, Ui.weight().apply { leftMargin = Ui.dp(c, 8) })
+                addView(m, Ui.fill().apply { topMargin = Ui.dp(c, 8) })
+            }
+            val r2 = Ui.row(c)
+            r2.addView(Ui.button(c, "Сменить пароль", false) { passwordDialog() }, Ui.weight())
+            r2.addView(Ui.button(c, "Выйти", false) { signOut() }, Ui.weight().apply { leftMargin = Ui.dp(c, 8) })
+            addView(r2, Ui.fill().apply { topMargin = Ui.dp(c, 8) })
         })
+    }
+
+    /** Действие, которое делается только при связи и не ложится в очередь (пароли не храним в телефоне). */
+    private fun direct(op: String, fields: Map<String, String>, noNet: String, done: (JSONObject) -> Unit) {
+        val token = Store.token(this) ?: return
+        val item = JSONObject().put("op", op).put("key", java.util.UUID.randomUUID().toString().replace("-", "")).put("at", System.currentTimeMillis())
+            .put("fields", JSONObject(fields as Map<*, *>))
+        bg.execute {
+            val r = try { Api.action(token, item) } catch (e: ApiException) {
+                JSONObject().put("error", if (e.kind == ApiException.NET) noNet else e.message).put("auth", e.kind == ApiException.AUTH)
+            }
+            main.post { if (!isFinishing) done(r) }
+        }
+    }
+
+    /** Свой пароль. Только при связи; после смены вход везде заново. */
+    private fun passwordDialog() {
+        val box = Ui.column(this).apply { setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0) }
+        val pwType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        val cur = Ui.input(this, "Текущий пароль", pwType)
+        val next = Ui.input(this, "Новый пароль", pwType)
+        box.addView(cur, Ui.fill())
+        box.addView(next, Ui.fill().apply { topMargin = Ui.dp(c, 8) })
+        box.addView(Ui.muted(this, "Нужен интернет. После смены войдите с новым паролем на всех телефонах.", 12f), Ui.gap(c, top = 6))
+        AlertDialog.Builder(this).setTitle("Сменить пароль").setView(box)
+            .setPositiveButton("Сменить") { _, _ ->
+                direct("changePassword", mapOf("current" to cur.text.toString(), "next" to next.text.toString()), "Нет связи: пароль меняется только с интернетом") { r ->
+                    val err = r.optString("error")
+                    if (err.isNotEmpty() && !r.optBoolean("auth")) AlertDialog.Builder(this).setMessage(err).setPositiveButton("Понятно", null).show()
+                    else signOutKeep(if (err.isNotEmpty()) err else "Пароль изменён. Войдите с новым паролем.")
+                }
+            }
+            .setNegativeButton("Отмена", null).show()
+    }
+
+    /** Настройки CRM (владелец): пункты фотоотчёта, готовые штрафы, минуты без опоздания. */
+    private fun settingsDialog() {
+        val st = data()?.optJSONObject("settings") ?: JSONObject()
+        val box = Ui.column(this).apply { setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0) }
+        val multi = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        val list = Ui.input(this, "Пункты фотоотчёта — по строке", multi).apply { setText(strings(st.optJSONArray("checklist")).joinToString("\n")); minLines = 3; isSingleLine = false }
+        val fa = st.optJSONArray("fines")
+        val finesText = (0 until (fa?.length() ?: 0)).map { fa!!.getJSONObject(it) }.joinToString("\n") { it.optString("reason") + " = " + it.optInt("amount") }
+        val fines = Ui.input(this, "Готовые штрафы: «Опоздание = 300» по строке", multi).apply { setText(finesText); minLines = 3; isSingleLine = false }
+        val grace = Ui.input(this, "Сколько минут опоздания не считать", InputType.TYPE_CLASS_NUMBER).apply { setText(st.optInt("graceMin").toString()) }
+        box.addView(Ui.muted(this, "Фотоотчёт с точки"), Ui.fill())
+        box.addView(list, Ui.fill())
+        box.addView(Ui.muted(this, "Готовые штрафы"), Ui.gap(c, top = 8))
+        box.addView(fines, Ui.fill())
+        box.addView(Ui.muted(this, "Опоздание не считается, минут"), Ui.gap(c, top = 8))
+        box.addView(grace, Ui.fill())
+        AlertDialog.Builder(this).setTitle("Настройки CRM").setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton("Сохранить") { _, _ ->
+                act("saveSettings", "Настройки CRM", mapOf("checklist" to list.text.toString(), "fines" to fines.text.toString(), "grace" to grace.text.toString()))
+            }
+            .setNegativeButton("Отмена", null).show()
+    }
+
+    // ---------- Точки (руководитель) ----------
+
+    private fun pointsScreen(): View = page {
+        addView(Ui.button(c, "‹ Главная", false) { sub = null; render() }, Ui.gap(c))
+        val head = Ui.row(c)
+        head.addView(Ui.title(c, "Точки"), Ui.weight())
+        if (canEdit()) head.addView(Ui.button(c, "+ Точка", false) { pointDialog(null) })
+        addView(head, Ui.fill())
+        val points = arr("points")
+        if (points.isEmpty()) addView(Ui.muted(c, "Точек пока нет.", 14f))
+        for (pt in points) addView(Ui.card(c).apply {
+            addView(Ui.text(c, pt.optString("name"), 16f, Ui.NAVY, true))
+            addView(Ui.muted(c, listOf(pt.optString("kindText"), pt.optString("address"), "смена с " + pt.optString("opensAt")).filter { it.isNotEmpty() }.joinToString(" · ")))
+            if (!pt.optBoolean("active", true)) addView(Ui.tag(c, "закрыта", Ui.MUTED, Ui.PAGE), Ui.gap(c, top = 6))
+            if (canEdit()) setOnClickListener { pointDialog(pt) }
+        })
+        addView(Ui.muted(c, "Изменения точек можно делать и без связи — уйдут сами.", 12f), Ui.gap(c, top = 6))
+    }
+
+    private fun pointDialog(pt: JSONObject?) {
+        val kinds = listOf("argeda_pvz" to "Пункт ARGEDA", "ozon_pvz" to "Пункт Ozon", "wb_pvz" to "Пункт Wildberries", "shop" to "Магазин", "sklad" to "Склад", "other" to "Другое")
+        val box = Ui.column(this).apply { setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0) }
+        val name = Ui.input(this, "Название").apply { setText(pt?.optString("name") ?: "") }
+        val address = Ui.input(this, "Адрес").apply { setText(pt?.optString("address") ?: "") }
+        val opens = Ui.input(this, "Начало смены, например 10:00", InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME).apply { setText(pt?.optString("opensAt") ?: "10:00") }
+        val kind = spinner(kinds.map { it.second }, kinds.indexOfFirst { it.first == pt?.optString("kind") }.coerceAtLeast(0))
+        val active = spinner(listOf("Работает", "Закрыта"), if (pt == null || pt.optBoolean("active", true)) 0 else 1)
+        box.addView(name, Ui.fill())
+        box.addView(Ui.muted(this, "Тип"), Ui.gap(c, top = 8))
+        box.addView(kind, Ui.fill())
+        box.addView(address, Ui.fill().apply { topMargin = Ui.dp(c, 8) })
+        box.addView(opens, Ui.fill().apply { topMargin = Ui.dp(c, 8) })
+        box.addView(active, Ui.fill().apply { topMargin = Ui.dp(c, 8) })
+        AlertDialog.Builder(this).setTitle(if (pt == null) "Новая точка" else pt.optString("name")).setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton("Сохранить") { _, _ ->
+                val f = mutableMapOf("name" to name.text.toString(), "kind" to kinds[kind.selectedItemPosition].first, "address" to address.text.toString(),
+                    "opensAt" to opens.text.toString(), "active" to (if (active.selectedItemPosition == 0) "1" else "0"))
+                if (pt != null) f["id"] = pt.optString("id")
+                act("savePoint", "Точка · " + name.text, f)
+            }
+            .setNegativeButton("Отмена", null).show()
     }
 
     /** Смена сегодня: начать, закончить, или что уже отмечено. Учитывает действия, которые ещё ждут отправки. */
@@ -537,7 +670,12 @@ class CrmActivity : Activity() {
             for (f in failed) {
                 addView(Ui.text(c, "Не принято сервером: " + f.optString("title"), 15f, Ui.RED, true), Ui.gap(c, top = 10))
                 addView(Ui.text(c, f.optString("error"), 14f))
-                addView(Ui.button(c, "Понятно, убрать", false) { Store.remove(c, f.optString("key")); render() }, Ui.gap(c, top = 6))
+                val r = Ui.row(c)
+                r.addView(Ui.button(c, "Отправить снова", false) { Store.retry(c, f.optString("key")); render(); syncNow() }, Ui.weight())
+                r.addView(Ui.button(c, "Убрать", false) {
+                    confirm("Убрать «" + f.optString("title") + "»? Действие не будет отправлено.") { Store.remove(c, f.optString("key")); render() }
+                }, Ui.weight().apply { leftMargin = Ui.dp(c, 8) })
+                addView(r, Ui.fill().apply { topMargin = Ui.dp(c, 6) })
             }
         }
     }
@@ -824,8 +962,10 @@ class CrmActivity : Activity() {
         }
     }
 
-    private fun shiftsCard(shifts: List<JSONObject>): View = Ui.card(c).apply {
+    /** Смены за месяц. person — руководителю: нажатие на смену открывает её правку. */
+    private fun shiftsCard(shifts: List<JSONObject>, person: JSONObject? = null): View = Ui.card(c).apply {
         addView(Ui.text(c, "Смены", 16f, Ui.NAVY, true))
+        if (person != null && shifts.isNotEmpty()) addView(Ui.muted(c, "Нажмите на смену, чтобы поправить или убрать", 12f))
         if (shifts.isEmpty()) addView(Ui.muted(c, "Смен в этом месяце нет"))
         for (s in shifts) {
             val r = Ui.row(c)
@@ -838,6 +978,8 @@ class CrmActivity : Activity() {
             if (s.optBoolean("offline")) r.addView(Ui.tag(c, "без сети", Ui.MUTED, Ui.PAGE), Ui.gap(c, left = 4))
             val paid = s.optString("status") == "open" || s.optString("status") == "done"
             r.addView(Ui.text(c, if (paid) Fmt.rub(s.optInt("rate")) else "—", 14f, Ui.NAVY, true), Ui.gap(c, left = 8))
+            if (s.optString("note").isNotEmpty()) addView(Ui.muted(c, s.optString("note"), 12f))
+            if (person != null) r.setOnClickListener { shiftDialog(person, s) }
             addView(r, Ui.fill().apply { topMargin = Ui.dp(c, 8) })
         }
     }
@@ -921,10 +1063,20 @@ class CrmActivity : Activity() {
             val r2 = Ui.row(c)
             r2.addView(Ui.button(c, "Смена в табель", false) { shiftDialog(p) }, Ui.weight())
             r2.addView(Ui.button(c, "Ставка, точка", false) { personDialog(p) }, Ui.weight().apply { leftMargin = Ui.dp(c, 8) })
-            addView(r2, Ui.fill().apply { topMargin = Ui.dp(c, 8); bottomMargin = Ui.dp(c, 10) })
+            addView(r2, Ui.fill().apply { topMargin = Ui.dp(c, 8) })
+            addView(Ui.button(c, "Новый пароль для входа", false) {
+                confirm("Создать новый пароль? Старый перестанет работать, сотрудник выйдет на всех телефонах.") {
+                    direct("resetPassword", mapOf("id" to id.toString()), "Нет связи: новый пароль создаётся только с интернетом") { r ->
+                        val err = r.optString("error")
+                        val text = if (err.isNotEmpty()) err else r.optString("ok") + "\n\nВход: " + r.optString("phone") + "\nПароль: " + r.optString("password") +
+                            "\n\nПередайте пароль сотруднику. Больше он нигде не покажется."
+                        AlertDialog.Builder(this).setMessage(text).setPositiveButton("Готово", null).show()
+                    }
+                }
+            }, Ui.fill().apply { topMargin = Ui.dp(c, 8); bottomMargin = Ui.dp(c, 10) })
         }
         addView(payCard(data()?.optJSONObject("pay")?.optJSONObject(id.toString()), "Зарплата за " + Fmt.month(data()?.optString("month") ?: "").lowercase()))
-        addView(shiftsCard(arr("shifts").filter { it.optLong("userId") == id }))
+        addView(shiftsCard(arr("shifts").filter { it.optLong("userId") == id }, if (canEdit()) p else null))
         addView(moneyCard(arr("money").filter { it.optLong("userId") == id }, true))
         if (canEdit() && id != meId() && p.optBoolean("active", true)) addView(Ui.button(c, "Закрыть личный кабинет (уволился)", false) {
             confirm("Закрыть личный кабинет сотрудника? История смен и денег останется.") { act("closePerson", "Закрыть кабинет · " + p.optString("name"), mapOf("id" to id.toString())); personView = 0 }
@@ -958,30 +1110,44 @@ class CrmActivity : Activity() {
             .setNegativeButton("Отмена", null).show()
     }
 
-    private fun shiftDialog(p: JSONObject) {
+    /** Смена в табель: новая или правка существующей (shift). Можно без связи — уйдёт в очередь. */
+    private fun shiftDialog(p: JSONObject, shift: JSONObject? = null) {
         val box = Ui.column(this).apply { setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0) }
-        var day = Fmt.today()
+        var day = shift?.optString("day") ?: Fmt.today()
         val dayBtn = Ui.button(this, "День: " + Fmt.day(day), false) {}
-        dayBtn.setOnClickListener { pickDay { d -> day = d; dayBtn.text = "День: " + Fmt.day(d) } }
+        if (shift == null) dayBtn.setOnClickListener { pickDay { d -> day = d; dayBtn.text = "День: " + Fmt.day(d) } }
         val points = activePoints()
-        val sp = spinner(points.map { it.optString("name") }, points.indexOfFirst { it.optLong("id") == p.optLong("pointId") }.coerceAtLeast(0))
+        val wantPoint = shift?.optLong("pointId") ?: p.optLong("pointId")
+        val sp = spinner(points.map { it.optString("name") }, points.indexOfFirst { it.optLong("id") == wantPoint }.coerceAtLeast(0))
         val statuses = listOf("planned" to "В графике", "done" to "Отработана", "open" to "На смене", "absent" to "Не вышел")
-        val st = spinner(statuses.map { it.second }, 0)
-        val rate = Ui.input(this, "Ставка, ₽ (пусто — " + Fmt.rub(p.optInt("rate")) + ")", InputType.TYPE_CLASS_NUMBER)
+        val st = spinner(statuses.map { it.second }, statuses.indexOfFirst { it.first == shift?.optString("status") }.coerceAtLeast(0))
+        val rate = Ui.input(this, "Ставка, ₽ (пусто — " + Fmt.rub(p.optInt("rate")) + ")", InputType.TYPE_CLASS_NUMBER).apply { if (shift != null) setText(shift.optInt("rate").toString()) }
+        val late = Ui.input(this, "Опоздание, мин", InputType.TYPE_CLASS_NUMBER).apply { setText((shift?.optInt("lateMin") ?: 0).toString()) }
+        val note = Ui.input(this, "Заметка (например: подменял Ивана)").apply { setText(shift?.optString("note") ?: "") }
         box.addView(dayBtn, Ui.fill())
+        if (shift != null && !shift.isNull("startedAt")) box.addView(Ui.muted(this, "Отметка сотрудника: пришёл " + Fmt.time(shift.optString("startedAt")) +
+            (if (shift.isNull("endedAt")) "" else ", ушёл " + Fmt.time(shift.optString("endedAt"))) + (if (shift.optBoolean("offline")) " · без сети" else "")), Ui.gap(c, top = 6))
         box.addView(Ui.muted(this, "Точка"), Ui.gap(c, top = 8))
         box.addView(sp, Ui.fill())
         box.addView(Ui.muted(this, "Что за смена"), Ui.gap(c, top = 8))
         box.addView(st, Ui.fill())
         box.addView(rate, Ui.fill().apply { topMargin = Ui.dp(c, 8) })
-        AlertDialog.Builder(this).setTitle("Смена · " + p.optString("name")).setView(ScrollView(this).apply { addView(box) })
+        box.addView(late, Ui.fill().apply { topMargin = Ui.dp(c, 8) })
+        box.addView(note, Ui.fill().apply { topMargin = Ui.dp(c, 8) })
+        val dlg = AlertDialog.Builder(this).setTitle("Смена · " + p.optString("name")).setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton("Сохранить") { _, _ ->
                 if (points.isEmpty()) return@setPositiveButton
                 act("saveShift", "Табель · " + p.optString("name") + " · " + Fmt.day(day),
                     mapOf("userId" to p.optString("id"), "pointId" to points[sp.selectedItemPosition].optString("id"), "day" to day,
-                        "status" to statuses[st.selectedItemPosition].first, "rate" to rate.text.toString()))
+                        "status" to statuses[st.selectedItemPosition].first, "rate" to rate.text.toString(), "lateMin" to late.text.toString(), "note" to note.text.toString()))
             }
-            .setNegativeButton("Отмена", null).show()
+            .setNegativeButton("Отмена", null)
+        if (shift != null) dlg.setNeutralButton("Убрать смену") { _, _ ->
+            confirm("Убрать смену " + Fmt.day(day) + " из табеля?") {
+                act("deleteShift", "Убрать смену · " + p.optString("name") + " · " + Fmt.day(day), mapOf("id" to shift.optString("id")))
+            }
+        }
+        dlg.show()
     }
 
     private fun personDialog(p: JSONObject) {

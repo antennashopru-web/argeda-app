@@ -19,6 +19,8 @@ internal class ApiException(val kind: Int, message: String) : Exception(message)
         const val AUTH = 2
         /** Сервер разобрал запрос и отказал (неверный пароль, нет прав). Повторять бесполезно. */
         const val REFUSED = 3
+        /** Сервер просит подождать («слишком часто»): связь есть, отправим позже, ничего не теряем. */
+        const val BUSY = 4
     }
 }
 
@@ -125,7 +127,8 @@ internal object Api {
             val message = json?.optJSONObject("error")?.optString("message")
             when {
                 code == 401 -> throw ApiException(ApiException.AUTH, message ?: "Войдите снова")
-                code == 429 || code >= 500 -> throw ApiException(ApiException.NET, message ?: "Сервер ARGEDA не отвечает, повторим позже")
+                code == 429 -> throw ApiException(ApiException.BUSY, message ?: "Сервер просит подождать, отправим позже")
+                code >= 500 -> throw ApiException(ApiException.NET, message ?: "Сервер ARGEDA не отвечает, повторим позже")
                 code >= 400 -> throw ApiException(ApiException.REFUSED, message ?: "Сервер отказал ($code)")
                 json == null -> throw ApiException(ApiException.NET, "Сервер ARGEDA ответил непонятно, повторим позже")
                 else -> return json

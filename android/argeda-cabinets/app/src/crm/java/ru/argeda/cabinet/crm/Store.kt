@@ -137,6 +137,13 @@ internal object Store {
         }
     }
 
+    /** «Отправить снова» (например, после исправления часов на телефоне): тот же ключ, сервер не задвоит. */
+    fun retry(c: Context, key: String) {
+        synchronized(lock) {
+            writeOutbox(c, outbox(c).map { if (it.optString("key") == key) it.apply { remove("error") } else it })
+        }
+    }
+
     private fun deleteFiles(item: JSONObject) {
         val files = item.optJSONObject("files") ?: return
         files.keys().forEach { File(files.optString(it)).delete() }
