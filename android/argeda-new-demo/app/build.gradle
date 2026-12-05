@@ -19,8 +19,8 @@ android {
         applicationId 'ru.argeda.design'
         minSdk 26
         targetSdk 35
-        versionCode 32
-        versionName '1.31'
+        versionCode 33
+        versionName '1.32'
     }
 
     // Две сборки из одного кода: live — магазин argeda.ru (как всегда), kopiya — «ARGEDA Тест» на копии сайта
@@ -46,10 +46,9 @@ android {
         }
     }
 
-    // Демо-данные (выдуманные товары, услуги, квартиры, гостиницы — src/demo/assets) в «ARGEDA Тест» всегда,
-    // а в обычной ARGEDA — пока идёт тестирование командой (решение Артака 29.11.2026: покупателей ещё нет).
-    // ПЕРЕД ПУБЛИКАЦИЕЙ В RuStore / Google Play поставить false — демо из обычной ARGEDA уйдёт целиком.
-    def demoInLive = true
+    // Демо-данные (выдуманные товары, услуги, квартиры, гостиницы — src/demo/assets) — только в «ARGEDA Тест».
+    // В обычной ARGEDA с 1.32 демо нет (решение Артака 05.12.2026): только настоящий каталог сайта argeda.ru.
+    def demoInLive = false
     sourceSets {
         kopiya { assets.srcDirs += 'src/demo/assets' }
         if (demoInLive) { live { assets.srcDirs += 'src/demo/assets' } }

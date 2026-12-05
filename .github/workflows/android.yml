@@ -168,7 +168,7 @@ jobs:
             cp "$(pick "$CABINETS/app/build/outputs/apk/$cab/release")" "out/argeda-$cab.apk"
           done
           # Демо-данные (выдуманные товары, отзывы, квартиры, гостиницы): в «ARGEDA Тест» всегда
-          # Пока идёт тестирование, демо разрешено и в обычной ARGEDA (def demoInLive = true в app/build.gradle); перед магазинами — false
+          # С 1.32 демо только в «ARGEDA Тест» (def demoInLive = false в app/build.gradle)
           if grep -q 'def demoInLive = false' "$BUYER/app/build.gradle" && unzip -l out/argeda.apk | grep -q 'assets/demo.js'; then echo "::error::В боевой ARGEDA попали демо-данные (demo.js)"; exit 1; fi
           unzip -l out/argeda-test.apk | grep -q 'assets/demo.js' || { echo "::error::В «ARGEDA Тест» нет демо-данных (demo.js)"; exit 1; }
           # Обязательное обновление (галочка при ручном запуске): версии ниже новой не смогут отложить обновление
