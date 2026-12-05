@@ -453,7 +453,7 @@ class CrmActivity : Activity() {
             addView(r, Ui.fill().apply { topMargin = Ui.dp(c, 10) })
             if (isManager()) {
                 val m = Ui.row(c)
-                m.addView(Ui.button(c, "Точки", false) { sub = "points"; render() }, Ui.weight())
+                m.addView(Ui.button(c, "Точки", false) { this@CrmActivity.sub = "points"; render() }, Ui.weight())
                 if (isOwner()) m.addView(Ui.button(c, "Настройки CRM", false) { settingsDialog() }, Ui.weight().apply { leftMargin = Ui.dp(c, 8) })
                 addView(m, Ui.fill().apply { topMargin = Ui.dp(c, 8) })
             }
@@ -1070,7 +1070,7 @@ class CrmActivity : Activity() {
                         val err = r.optString("error")
                         val text = if (err.isNotEmpty()) err else r.optString("ok") + "\n\nВход: " + r.optString("phone") + "\nПароль: " + r.optString("password") +
                             "\n\nПередайте пароль сотруднику. Больше он нигде не покажется."
-                        AlertDialog.Builder(this).setMessage(text).setPositiveButton("Готово", null).show()
+                        AlertDialog.Builder(this@CrmActivity).setMessage(text).setPositiveButton("Готово", null).show()
                     }
                 }
             }, Ui.fill().apply { topMargin = Ui.dp(c, 8); bottomMargin = Ui.dp(c, 10) })
