@@ -708,11 +708,13 @@ function picks(key, query, ttl = 30 * MIN) {
   return d ? d.items || [] : ERR[key] ? [] : null;
 }
 
-// Лента «Рекомендуем» внизу главной. Сортировка «популярные» на сервере пока идёт по алфавиту,
-// поэтому берём товары из случайных мест крупных разделов и чередуем разделы: подряд не идут одинаковые
-const FEED = { items: [], ids: new Set(), loading: false, err: '', pages: {} };
-const FEED_MAX = 400, FEED_BATCH = 8, FEED_PER = 4;
+// Лента «Все товары» внизу главной — листается без конца, как у WB/Ozon.
+// Сервер отдаёт её страницами: /catalog/feed?page=N — только товары в наличии, с ценой и фото, перемешанные.
+// Старый сервер (нет /catalog/feed) и демо — запасной путь: товары из случайных мест крупных разделов
+const FEED = { items: [], ids: new Set(), loading: false, err: '', pages: {}, page: 0, more: true, legacy: false };
+const FEED_MAX = 400, FEED_SRV_MAX = 1000, FEED_SRV_PER = 20, FEED_BATCH = 8, FEED_PER = 4;
 function loadFeed() {
+  if (!DEMO && !FEED.legacy) return loadFeedSrv();
   // Крупные разделы (от 100 товаров), а пока каталог небольшой — все непустые
   const roots = cats().filter(c => !c.parent_id && c.count >= 1), big = roots.filter(c => c.count >= 100);
   const cs = DEMO || !big.length ? roots : big;
@@ -742,10 +744,31 @@ function loadFeed() {
     if (stack[stack.length - 1].name === 'home') refresh();
   });
 }
+function loadFeedSrv() {
+  if (FEED.loading || !FEED.more || FEED.items.length >= FEED_SRV_MAX) return;
+  FEED.loading = true; FEED.err = '';
+  api(`/catalog/feed?page=${FEED.page + 1}&limit=${FEED_SRV_PER}`).then(d => {
+    const out = (d.items || []).filter(p => !FEED.ids.has(p.id));
+    out.forEach(p => FEED.ids.add(p.id));
+    remember(out);
+    FEED.items = FEED.items.concat(out);
+    FEED.page = d.page || FEED.page + 1;
+    FEED.more = !!d.has_more && (d.items || []).length > 0;
+  }).catch(e => {
+    // Сервер ещё без ленты — переходим на запасной путь
+    if (e.status === 404 || e.status === 405) { FEED.legacy = true; FEED.loading = false; loadFeed(); return; }
+    FEED.err = e.message;
+  }).finally(() => {
+    if (FEED.legacy && FEED.loading) return;
+    FEED.loading = false;
+    if (stack[stack.length - 1].name === 'home') refresh();
+  });
+}
+const feedEnded = () => FEED.legacy || DEMO ? FEED.items.length >= FEED_MAX || FEED.dry >= 3 : !FEED.more || FEED.items.length >= FEED_SRV_MAX;
 function feedHtml() {
   const tail = FEED.err ? errBox(FEED.err, 'feed') : FEED.loading || !FEED.items.length ? `<div class="grid">${skelCards(4)}</div>`
-    : FEED.items.length >= FEED_MAX || FEED.dry >= 3 ? '<div class="more">Это всё на сегодня — загляните в каталог</div>' : '';
-  return `<div class="sec-h"><h3>Рекомендуем<small>Товары из всех разделов каталога</small></h3></div>
+    : feedEnded() ? '<div class="more">Это всё на сегодня — загляните в каталог</div>' : '';
+  return `<div class="sec-h"><h3>Все товары<small>Товары в наличии из всех разделов</small></h3></div>
 ${FEED.items.length ? `<div class="grid">${FEED.items.map(pcard).join('')}</div>` : ''}${tail}`;
 }
 
