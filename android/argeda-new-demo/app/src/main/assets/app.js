@@ -710,7 +710,9 @@ function picks(key, query, ttl = 30 * MIN) {
 const FEED = { items: [], ids: new Set(), loading: false, err: '', pages: {} };
 const FEED_MAX = 400, FEED_BATCH = 8, FEED_PER = 4;
 function loadFeed() {
-  const cs = cats().filter(c => !c.parent_id && c.count >= (DEMO ? 1 : 100));
+  // Крупные разделы (от 100 товаров), а пока каталог небольшой — все непустые
+  const roots = cats().filter(c => !c.parent_id && c.count >= 1), big = roots.filter(c => c.count >= 100);
+  const cs = DEMO || !big.length ? roots : big;
   if (FEED.loading || FEED.items.length >= FEED_MAX || FEED.dry >= 3 || !cs.length) return;
   FEED.loading = true; FEED.err = '';
   // Большие разделы попадаются чаще, но не забивают ленту: вес — корень из числа товаров
@@ -1261,10 +1263,11 @@ ${L.total != null ? `<div class="lcount">${count(L.total)}</div>` : ''}${sub}<di
       : p.fits && p.fits.length ? `<div class="fitbox no"><span>Подходит для</span><div class="row">${p.fits.map(f => `<span class="pill soft">${esc(f)}</span>`).join('')}</div>
 <small>${esc(forMine('Ваш телефон —', 'Модель телефона не определилась'))}. Не уверены? <button class="linkb" data-a="call">Спросите мастера</button></small></div>` : '';
     const warranty = (full && full.attributes || []).find(a => /гарант/i.test(a.name));
-    const other = p.seller && p.seller.id && p.seller.id !== 'argeda';
+    // Товары своего склада и поставщиков продаёт ARGEDA: сервер отдаёт продавца «ARGEDA» (имя поставщика не показываем)
+    const other = p.seller && p.seller.id && p.seller.id !== 'argeda' && !/^argeda$/i.test(String(p.seller.name || '').trim());
     const seller = other ? `<span class="pill soft">Продавец ${esc(p.seller.name)}</span>` : '';
     // Товар продавца маркетплейса: кто продаёт и как ему написать (чат с продавцом — на сайте)
-    const sellerRow = other ? `<div class="r"><span class="sq c-violet" style="width:40px;height:40px">${ic('store', VIOLET, 20)}</span><span style="flex:1"><div class="t">Продавец: ${esc(p.seller.name)}</div><div class="s">Отправляет в пункт выдачи ARGEDA · <button class="linkb" data-a="sellerChat" data-x="${esc(id)}" style="padding:0;font-size:13px">написать продавцу</button></div></span></div>` : '';
+    const sellerRow = !other ? `<div class="r"><span class="sq c-violet" style="width:40px;height:40px">${ic('store', VIOLET, 20)}</span><span style="flex:1"><div class="t">Продавец: ARGEDA</div><div class="s">Продаём сами, выдаём в своих пунктах в Пушкино</div></span></div>` : `<div class="r"><span class="sq c-violet" style="width:40px;height:40px">${ic('store', VIOLET, 20)}</span><span style="flex:1"><div class="t">Продавец: ${esc(p.seller.name)}</div><div class="s">Отправляет в пункт выдачи ARGEDA · <button class="linkb" data-a="sellerChat" data-x="${esc(id)}" style="padding:0;font-size:13px">написать продавцу</button></div></span></div>`;
     const rt = ratingOf(full || p);
     const rating = rt ? `<button class="rating" data-a="moreRev" data-x="${esc(id)}">${stars(rt.value, 15)}<b>${String(rt.value).replace('.', ',')}</b><span>· ${rt.count} ${plural(rt.count, 'оценка', 'оценки', 'оценок')}</span></button>` : '';
     // Отзывы и рейтинг: с сервера, если он их отдаёт; пока нет — в тестовой сборке демо (помечено)
