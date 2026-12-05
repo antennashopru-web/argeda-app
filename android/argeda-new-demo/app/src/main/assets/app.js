@@ -289,7 +289,7 @@ function addToCart(id, withInstall) {
 }
 function installService(id) {
   const p = prod(id);
-  if (!p || !p.install_service_id) return null;
+  if (!p || !p.install_service_id || !svcOn()) return null;
   const rs = need('rs:', '/repair/services', 30 * MIN, true);
   return rs && rs.services.find(s => s.id === p.install_service_id) || null;
 }
@@ -616,7 +616,7 @@ view.addEventListener('scroll', () => {
 
 // Все вкладки подписаны, открытая выделена заливкой
 function dockHtml(active) {
-  const items = [['home', 'home', 'Главная'], ['catalog', 'grid', 'Каталог'], ['services', 'wrench', 'Услуги'], ['cart', 'bag', 'Корзина'], ['profile', 'user', 'Профиль']];
+  const items = [['home', 'home', 'Главная'], ['catalog', 'grid', 'Каталог'], ['services', 'wrench', 'Услуги'], ['cart', 'bag', 'Корзина'], ['profile', 'user', 'Профиль']].filter(([t]) => t !== 'services' || svcOn());
   const n = cartCount();
   return items.map(([tab, icon, label]) => {
     const b = tab === 'cart' && n ? `<i class="badge">${n}</i>` : '';
@@ -801,8 +801,8 @@ function bannerList() {
   return vb.concat([
     { key: 'pickup', img: 'img/banners/pickup.jpg', kicker: 'Самовывоз', h: 'Бесплатно в любом пункте', p: `${points().length} ${plural(points().length, 'пункт', 'пункта', 'пунктов')} в Пушкино · ${latestClose()}` },
     { key: 'sellers', img: 'img/banners/sellers.jpg', kicker: 'Продавцам', h: 'Продавайте на ARGEDA', p: 'Свой магазин и пункты выдачи в Пушкино' },
-    { key: 'screen', img: 'img/banners/screen.jpg', kicker: 'Ремонт', h: 'Разбит экран?', p: svcLine(scr, 'Замена') },
-    { key: 'battery', img: 'img/banners/battery.jpg', kicker: 'Ремонт', h: 'Быстро садится?', p: svcLine(bat, 'Замена аккумулятора') },
+    svcOn() && { key: 'screen', img: 'img/banners/screen.jpg', kicker: 'Ремонт', h: 'Разбит экран?', p: svcLine(scr, 'Замена') },
+    svcOn() && { key: 'battery', img: 'img/banners/battery.jpg', kicker: 'Ремонт', h: 'Быстро садится?', p: svcLine(bat, 'Замена аккумулятора') },
     remotes && { key: 'remotes', img: 'img/banners/remotes.jpg', kicker: 'Каталог', h: 'Пульты для любого ТВ', p: `${remotes.count.toLocaleString('ru-RU')} ${plural(remotes.count, 'модель', 'модели', 'моделей')} в каталоге` },
   ]).filter(Boolean);
 }
@@ -954,15 +954,17 @@ if (typeof ICONS !== 'undefined') {
 }
 const VERTS = [
   { id: 'goods', name: 'Товары', sub: 'Техника и ТВ', icon: 'bag', tint: 'blue', act: 'nav', x: 'catalog', always: true },
-  { id: 'services', name: 'Услуги', sub: 'Мастера рядом', icon: 'wrench', tint: 'violet', act: 'nav', x: 'services', always: true },
+  { id: 'services', name: 'Услуги', sub: 'Мастера рядом', icon: 'wrench', tint: 'violet', act: 'nav', x: 'services' },
   { id: 'food', name: 'Продукты', sub: 'Свежее к столу', icon: 'basket', tint: 'green', act: 'go', x: 'food|' },
   { id: 'express', name: 'Express', sub: 'За 1–2 часа', icon: 'zap', tint: 'coral', act: 'go', x: 'express|' },
   { id: 'realty', name: 'Недвижимость', sub: 'Купить, снять', icon: 'building', tint: 'blue', act: 'go', x: 'realty|' },
   { id: 'hotels', name: 'Гостиницы', sub: 'Отели рядом', icon: 'bed', tint: 'amber', act: 'go', x: 'hotels|' },
 ];
 const vertOn = id => { const v = VERTS.find(x => x.id === id); return !!v && (v.always || !!cfg().features[id]); };
+// Услуги (ремонт, мастера) — только когда сервер включил features.services (решение Артака 05.12.2026: пока только товары)
+const svcOn = () => DEMO || !!cfg().features.services;
 const verts = () => VERTS.filter(v => vertOn(v.id));
-const vertTiles = (skip = '') => `<div class="verts">${verts().filter(v => v.id !== skip).map(v => `<button class="vt vg-${v.id} tap" data-a="${v.act}" data-x="${esc(v.x)}"><b>${esc(v.name)}</b><small>${esc(v.sub)}</small><span class="v3d">${pic3d('v-' + v.id, v.icon, BLUE, 22)}</span></button>`).join('')}</div>`;
+const vertTiles = (skip = '') => verts().filter(v => v.id !== skip).length < (skip ? 1 : 2) ? '' : `<div class="verts">${verts().filter(v => v.id !== skip).map(v => `<button class="vt vg-${v.id} tap" data-a="${v.act}" data-x="${esc(v.x)}"><b>${esc(v.name)}</b><small>${esc(v.sub)}</small><span class="v3d">${pic3d('v-' + v.id, v.icon, BLUE, 22)}</span></button>`).join('')}</div>`;
 const demoLine = () => DEMO ? '<div class="testline demo"><b>Демо-режим.</b> Всё выдумано для тестирования, заказы и заявки никуда не уходят.</div>' : '';
 const expressOn = () => vertOn('express');
 const isExpress = p => !!(p && p.express && expressOn());
@@ -1030,7 +1032,7 @@ function homeVerts() {
   const fr = vertOn('food') && foodRoot();
   if (fr) out += strip('Продукты к столу', picks('home:food', 'category=' + encodeURIComponent(fr.id) + '&limit=12'), { sub: 'Фермерское и выпечка · за 1–2 часа', all: ['go', 'food|'] });
   // По одной услуге из каждого направления — чтобы было видно, что мастера умеют всё
-  const A2 = allServices(), seen = new Set(), sv = A2 ? A2.items.filter(x => (x.image || !A2.fallback) && !seen.has(x.dir) && seen.add(x.dir)).slice(0, 8) : [];
+  const A2 = svcOn() ? allServices() : null, seen = new Set(), sv = A2 ? A2.items.filter(x => (x.image || !A2.fallback) && !seen.has(x.dir) && seen.add(x.dir)).slice(0, 8) : [];
   if (sv.length) out += `<div class="sec-h"><h3>Услуги мастеров<small>Цена до начала работ, платите после</small></h3><button data-a="nav" data-x="services">Все</button></div><div class="hs">${sv.map(svcTile).join('')}</div>`;
   if (vertOn('express')) out += strip('ARGEDA Express', picks('home:exp', 'express=1&limit=12'), { sub: 'Привезём за 1–2 часа', all: ['go', 'express|'] });
   if (vertOn('hotels')) {
@@ -1069,7 +1071,7 @@ const SCREENS = {
 <div class="row" style="gap:12px;margin-top:12px"><div class="sq c-blue">${ic(o.kind === 'repair' ? 'wrench' : 'bag', BLUE, 22)}</div>
 <div style="min-width:0;flex:1"><div class="t">${esc(orderTitle(o))}</div><div class="s">${esc(o.kind === 'repair' ? o.when || o.sub : orderSub(o))} · ${esc(o.number)}</div></div>
 ${o.status === 'ready' && o.pickup_code && !isCourier(o) ? `<span class="qrb">${ic('scan', '#fff', 18)}QR</span>` : ''}</div></button>`
-      : `<button class="card repair hero2 tap" data-a="nav" data-x="repair"><span class="h2t"><span class="k">Ремонт и услуги</span><b>Ремонт телефонов в Пушкино</b><span class="s">Запишитесь — платите после ремонта</span><span class="h2b">Записаться</span></span><img src="img/banners/hero-repair.webp" alt=""></button>`;
+      : !svcOn() ? '' : `<button class="card repair hero2 tap" data-a="nav" data-x="repair"><span class="h2t"><span class="k">Ремонт и услуги</span><b>Ремонт телефонов в Пушкино</b><span class="s">Запишитесь — платите после ремонта</span><span class="h2b">Записаться</span></span><img src="img/banners/hero-repair.webp" alt=""></button>`;
     // Истории-кружки: быстрый вход в услуги и верхние разделы — как у WB/Ozon
     const roots = all.filter(x => !x.parent_id && x.count > 0).sort((a, b) => b.count - a.count);
     const stories = roots.slice(0, 8).map(x => { const [i, cl, col, p3] = catIcon(x.name); return `<button class="story" data-a="go" data-x="list|${esc(x.id)}"><span class="sph ${cl}">${pic3d(p3, i, col, 28)}</span><span>${esc(x.name)}</span></button>`; }).join('');
@@ -1190,18 +1192,18 @@ ${L.total != null ? `<div class="lcount">${count(L.total)}</div>` : ''}${sub}<di
           const v = q.value.trim();
           $('#hints').innerHTML = hints(v.length >= 2 ? v : '');
           if (v.length < 2) { $('#results').innerHTML = v ? '<div class="lcount">Введите хотя бы 2 буквы</div>' : ''; nearBottom = null; return; }
-          const tab = ui.searchTab, key = 'q:' + v.toLowerCase() + ':' + searchFltKey();
+          const tab = svcOn() ? ui.searchTab : 'products', key = 'q:' + v.toLowerCase() + ':' + searchFltKey();
           ui.fltCtx = 'q=' + encodeURIComponent(v);
           const L = listOf(key, 'q=' + encodeURIComponent(v) + searchParams());
           LISTS.active = key;
-          const svc = servicesFor(v);
+          const svc = svcOn() ? servicesFor(v) : { items: null, loading: false };
           // Товары подгружаем на вкладках «Всё» и «Товары»
           if (tab !== 'services') { nearBottom = () => loadMore(key); if ((!L.items.length || L.fromCache) && !L.loading && !L.done && !L.err) loadMore(key); }
           else nearBottom = null;
           // Запрос, по которому что-то нашлось, запоминаем в «Вы искали»
           if (L.items.length) { clearTimeout(histTimer); histTimer = setTimeout(() => { if (q.value.trim() === v) rememberQuery(v); }, 1500); }
           const ns = svc.items ? svc.items.length : 0;
-          const tabs = `<div class="seg sm">${[['all', 'Всё'], ['products', 'Товары'], ['services', 'Услуги']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-a="stab" data-x="${k}">${l}${k === 'services' && ns ? ` <i>${ns}</i>` : ''}</button>`).join('')}</div>`;
+          const tabs = !svcOn() ? '' : `<div class="seg sm">${[['all', 'Всё'], ['products', 'Товары'], ['services', 'Услуги']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-a="stab" data-x="${k}">${l}${k === 'services' && ns ? ` <i>${ns}</i>` : ''}</button>`).join('')}</div>`;
           const schips = `<div class="chips scroll srch-flt"><button class="chip flt${searchFltCount() ? ' on' : ''}" data-a="filters">${ic('filter', searchFltCount() ? '#fff' : INK, 16)}Фильтры${searchFltCount() ? `<span class="cnt">${searchFltCount()}</span>` : ''}</button>${[['popular', 'Популярные'], ['price_asc', 'Дешевле'], ['price_desc', 'Дороже']].map(([k, t]) => `<button class="chip${ui.sort === k ? ' on' : ''}" data-a="sort" data-x="${k}">${t}</button>`).join('')}</div>`;
           const prodBlock = () => {
             if (L.items.length) return schips + `<div class="lcount">Товары · ${count(L.total)}</div><div class="grid">${L.items.map(pcard).join('')}</div>` + (L.done ? '' : `<div class="more">${L.loading ? 'Загружаем ещё…' : `<button class="btn outline" data-a="more">Показать ещё</button>`}</div>`);
@@ -1210,7 +1212,7 @@ ${L.total != null ? `<div class="lcount">${count(L.total)}</div>` : ''}${sub}<di
             return searchFltCount() ? schips + `<div class="empty sm"><p>По выбранным фильтрам товаров нет.</p><button class="btn outline" data-a="fltReset">Сбросить фильтры</button></div>` : '';
           };
           const empty = `<div class="empty"><div class="sq c-blue">${ic('search', BLUE, 32)}</div><h3>Ничего не нашли</h3><p>Попробуйте другое слово или модель телефона. Или позвоните — мастер подберёт деталь.</p>
-<button class="btn" data-a="probSvc" data-x="other|">${ic('wrench', INK, 18)}Записаться на диагностику</button><button class="btn outline" data-a="call">${ic('phone', INK, 18)}Позвонить</button></div>`;
+${svcOn() ? `<button class="btn" data-a="probSvc" data-x="other|">${ic('wrench', INK, 18)}Записаться на диагностику</button>` : ''}<button class="btn outline" data-a="call">${ic('phone', INK, 18)}Позвонить</button></div>`;
           let body;
           if (tab === 'products') {
             body = prodBlock() || empty;
