@@ -456,6 +456,7 @@ class MainActivity : Activity() {
                 p.endsWith(".js") -> "application/javascript"
                 p.endsWith(".jpg") || p.endsWith(".jpeg") -> "image/jpeg"
                 p.endsWith(".png") -> "image/png"
+                p.endsWith(".webp") -> "image/webp"
                 p.endsWith(".svg") -> "image/svg+xml"
                 p.endsWith(".woff2") -> "font/woff2"
                 else -> "application/octet-stream"
