@@ -18,6 +18,7 @@ internal object Sync {
             val ctx = c.applicationContext
             val token = Store.token(ctx) ?: return Result(online = true, loggedOut = true, sent = 0, message = null)
             var sent = 0
+            var busy: String? = null
             for (item in Store.pending(ctx)) {
                 try {
                     val r = Api.action(token, item)
@@ -37,13 +38,18 @@ internal object Sync {
                         continue
                     }
                     if (e.kind == ApiException.AUTH) return Result(online = true, loggedOut = true, sent = sent, message = e.message)
+                    // Сервер просит подождать: остальное отправим позже по порядку, а свежие данные заберём сейчас
+                    if (e.kind == ApiException.BUSY) {
+                        busy = e.message
+                        break
+                    }
                     // Нет связи: остальное отправим в следующий раз, по порядку
                     return Result(online = false, loggedOut = false, sent = sent, message = e.message)
                 }
             }
             return try {
                 Store.saveData(ctx, Api.sync(token, null))
-                Result(online = true, loggedOut = false, sent = sent, message = null)
+                Result(online = true, loggedOut = false, sent = sent, message = busy)
             } catch (e: ApiException) {
                 Result(online = e.kind != ApiException.NET, loggedOut = e.kind == ApiException.AUTH, sent = sent, message = e.message)
             }
