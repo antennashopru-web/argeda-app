@@ -802,7 +802,7 @@ function bannerList() {
     ['hotels', 'Гостиницы', 'Отдохнуть рядом с домом', 'Отели и загородные клубы'], ['realty', 'Недвижимость', 'Квартиры и дома в Пушкино', 'Купить, снять, сдать']]
     .filter(([id]) => vertOn(id)).map(([id, k, h, p]) => ({ key: 'v-' + id, img: DEMO ? 'img/demo/b-' + id + '.jpg' : '', kicker: k, h, p }));
   return vb.concat([
-    { key: 'pickup', img: 'img/banners/pickup.jpg', kicker: 'Самовывоз', h: 'Бесплатно в любом пункте', p: `${points().length} ${plural(points().length, 'пункт', 'пункта', 'пунктов')} в Пушкино · ${latestClose()}` },
+    { key: 'pickup', img: 'img/banners/hero-b.webp', kicker: 'Самовывоз', h: 'Бесплатно в любом пункте', p: `${points().length} ${plural(points().length, 'пункт', 'пункта', 'пунктов')} в Пушкино · ${latestClose()}` },
     { key: 'sellers', img: 'img/banners/sellers.jpg', kicker: 'Продавцам', h: 'Продавайте на ARGEDA', p: 'Свой магазин и пункты выдачи в Пушкино' },
     svcOn() && { key: 'screen', img: 'img/banners/screen.jpg', kicker: 'Ремонт', h: 'Разбит экран?', p: svcLine(scr, 'Замена') },
     svcOn() && { key: 'battery', img: 'img/banners/battery.jpg', kicker: 'Ремонт', h: 'Быстро садится?', p: svcLine(bat, 'Замена аккумулятора') },
@@ -810,10 +810,11 @@ function bannerList() {
   ]).filter(Boolean);
 }
 let SRV_BANNERS = [];
-const SHADE = 'linear-gradient(90deg, rgba(11,22,48,.96) 0%, rgba(11,22,48,.8) 46%, rgba(11,22,48,0) 80%)';
+// 1.34 «Яркий»: вместо тёмной тени — сочный синий, как баннер на argeda.ru
+const SHADE = 'linear-gradient(90deg, rgba(2,70,228,.96) 0%, rgba(2,70,228,.72) 44%, rgba(91,61,240,0) 82%)';
 function bannerHtml(b) {
   const bg = b.img ? `background-image:${SHADE},url('${esc(b.img)}');background-size:cover;background-position:right center`
-    : 'background-image:radial-gradient(120% 140% at 100% 0%, #3E8BF0 0%, #1668D9 38%, #0E2A47 100%)';
+    : 'background-image:linear-gradient(110deg, #1668D9 0%, #5B3DF0 55%, #22C3F0 100%)';
   const deco = b.img ? '' : `<span class="wm">${PETAL_SVG(150)}</span><span class="pin">${ic('pin', '#fff', 30)}</span>`;
   return `<button class="promo tap" data-a="banner" data-x="${esc(b.key)}" style="${bg}">${deco}<span class="pill glass">${esc(b.kicker)}</span><div class="h">${esc(b.h)}</div><div class="p">${esc(b.p)}</div></button>`;
 }

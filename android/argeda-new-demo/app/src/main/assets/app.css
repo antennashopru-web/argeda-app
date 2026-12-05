@@ -726,3 +726,31 @@ html.kopiya body::after { content: 'ТЕСТ · kopiya.argeda.ru'; position: fix
 #zv .zv-hint { position: absolute; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 8px 14px; border-radius: 14px; background: rgba(255,255,255,.16); color: #fff; font: 500 13px 'Manrope', sans-serif; white-space: nowrap; pointer-events: none; animation: zvHint 3.5s forwards; }
 #zv .zv-hint.gone { display: none; }
 @keyframes zvHint { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---------- 1.34: вариант B «Яркий» — как новый argeda.ru: светлое нижнее меню, яркие баннеры и плитки ---------- */
+:root { --dock: rgba(255,255,255,.97); --accent: #FF7A2F; }
+.dock { box-shadow: 0 10px 30px rgba(14,42,71,.14), 0 0 0 1px rgba(14,42,71,.05); }
+.dk { color: #7B8AA0; }
+.dk.on { background: #E8F1FD; color: #1668D9; }
+:root[data-theme="dark"] .dk { color: #C3CDE0; }
+:root[data-theme="dark"] .dk.on { background: #1668D9; color: #fff; }
+/* Баннеры: сине-фиолетовый градиент вместо тёмно-синего */
+.promo { background-color: #0246E4; box-shadow: 0 14px 28px -16px rgba(76,60,230,.7); }
+.promo .p { color: rgba(255,255,255,.92); }
+.promo.prod { background: linear-gradient(110deg, #1668D9 0%, #5B3DF0 60%, #22C3F0 100%); }
+.repair.hero2 { background: linear-gradient(110deg, #1668D9 0%, #5B3DF0 60%, #22C3F0 100%); }
+.hero2 .k { color: #fff; }
+.hero2 .h2b { color: #1668D9; border-radius: 999px; }
+.hero { background: linear-gradient(110deg, #1668D9 0%, #5B3DF0 60%, #22C3F0 100%); }
+.ready, .dev { background: linear-gradient(110deg, #1668D9 0%, #5B3DF0 70%, #22C3F0 120%); }
+.stick { background: rgba(255,255,255,.96); box-shadow: 0 6px 22px rgba(14,42,71,.12); }
+:root[data-theme="dark"] .stick { background: #151F33; }
+.scan, .qrb { background: #1668D9; }
+/* Плитки разделов: синие и оранжевые через одну, как на сайте с телефона */
+.verts .vt:nth-child(odd) { background: linear-gradient(140deg, #2B7BF0, #1257C4); box-shadow: 0 8px 18px -10px rgba(22,104,217,.6); }
+.verts .vt:nth-child(even) { background: linear-gradient(140deg, #FF9A3D, #F2661C); box-shadow: 0 8px 18px -10px rgba(242,102,28,.6); }
+/* Карточки и кнопки — мягче и «живее» */
+.pc { box-shadow: 0 1px 2px rgba(14,42,71,.05); }
+.pc .av { border-radius: 999px; padding: 3px 10px; }
+.stick .search { background: #EEF2F8; }
+:root[data-theme="dark"] .stick .search { background: #fff; }
