@@ -457,7 +457,7 @@ img.broken { visibility: hidden; }
 .pimg .gal { position: absolute; left: 0; right: 0; top: calc(var(--top) + 64px); bottom: 34px; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .pimg .gal::-webkit-scrollbar { display: none; }
 .pimg .gi { flex: 0 0 100%; scroll-snap-align: center; display: flex; align-items: center; justify-content: center; }
-.pimg .gi img { width: 82%; height: 100%; max-height: 300px; object-fit: contain; }
+.pimg .gi img { width: 90%; height: 100%; max-height: 320px; object-fit: contain; }
 .attrs { margin-top: 8px; padding: 4px 16px; }
 .attrs .ar { display: flex; gap: 12px; padding: 10px 0; font: 500 13px/1.4 'Manrope'; }
 .attrs .ar + .ar { border-top: 1px solid var(--line); }
@@ -710,3 +710,19 @@ html.kopiya body::after { content: 'ТЕСТ · kopiya.argeda.ru'; position: fix
 .pc > .av { margin-bottom: 8px; }
 /* Нижнее меню: активная вкладка — фирменный синий, как на сайте */
 .dk.on { background: #1668D9; }
+
+/* Фото на весь экран (zoom.js): листать, щипок, двойное нажатие, смахнуть вниз — закрыть */
+.pimg .gi, .pimg.wide .gi2, .rev-ph .zi { cursor: zoom-in; }
+.rev-ph .zi { display: contents; }
+.zhint { position: absolute; z-index: 2; right: 16px; bottom: 12px; width: 36px; height: 36px; border: 0; border-radius: 18px; background: rgba(14,23,38,.55); color: #fff; display: flex; align-items: center; justify-content: center; }
+#zv { position: fixed; inset: 0; z-index: 1000; background: #000; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s; }
+#zv.open { opacity: 1; visibility: visible; transition: opacity .2s; }
+#zv .zv-track { position: absolute; inset: 0; display: flex; will-change: transform; }
+#zv .zv-s { flex: 0 0 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+#zv .zv-s img { width: 100%; height: 100%; object-fit: contain; transform-origin: center center; pointer-events: none; -webkit-user-drag: none; }
+#zv .zv-top { position: absolute; left: 0; right: 0; top: 0; padding: calc(var(--top, 0px) + 10px) 14px 10px 18px; display: flex; align-items: center; justify-content: space-between; background: linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,0)); color: #fff; pointer-events: none; }
+#zv .zv-n { font: 600 15px 'Manrope', sans-serif; }
+#zv .zv-x { pointer-events: auto; width: 44px; height: 44px; border: 0; border-radius: 22px; background: rgba(255,255,255,.16); color: #fff; display: flex; align-items: center; justify-content: center; }
+#zv .zv-hint { position: absolute; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 8px 14px; border-radius: 14px; background: rgba(255,255,255,.16); color: #fff; font: 500 13px 'Manrope', sans-serif; white-space: nowrap; pointer-events: none; animation: zvHint 3.5s forwards; }
+#zv .zv-hint.gone { display: none; }
+@keyframes zvHint { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }

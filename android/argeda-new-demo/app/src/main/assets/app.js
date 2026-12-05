@@ -94,6 +94,8 @@ const PETAL = 'M0,-1C-4,-6 -3,-13 3,-16C8,-18.5 13,-15 12.5,-10.5C9,-13 4.5,-11.
 const petals = fill => [0, 60, 120, 180, 240, 300].map(a => `<path fill="${fill}" transform="rotate(${a})" d="${PETAL}"/>`).join('');
 const logo = size => `<svg width="${size}" height="${size}" viewBox="0 0 48 48"><defs><linearGradient id="lg${size}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7FD3F2"/><stop offset="1" stop-color="#1668D9"/></linearGradient></defs><rect width="48" height="48" rx="13" fill="url(#lg${size})"/><g transform="translate(24 24) scale(.95)">${petals('#fff')}</g><circle cx="24" cy="24" r="2.2" fill="#1668D9"/></svg>`;
 const pinwheel = size => `<svg width="${size}" height="${size}" viewBox="-20 -20 40 40">${petals('#fff')}</svg>`;
+// Значок «на весь экран» на фото товара
+const ZOOM_IC = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
 const img = (src, alt = '') => src ? `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" onerror="this.classList.add('broken')">` : `<span class="noimg">${ic('bag', '#C5CEDC', 34)}</span>`;
 
 // ---------- Сервер ----------
@@ -535,6 +537,7 @@ function go(name, arg, opts = {}) {
   render();
 }
 function back() {
+  if (window.ZoomView && ZoomView.close()) return true;
   if ($('#sheet').classList.contains('open')) { closeSheet(); return true; }
   if (stack.length > 1) { stack.pop(); render(); return true; }
   if (stack[0].name !== 'home') { stack = [{ name: 'home' }]; render(); return true; }
@@ -1024,7 +1027,7 @@ const vertHead = (title, sub, image, bg) => `<div class="vhead" style="backgroun
 function photoGallery(images, alt) {
   const list = (images || []).filter(Boolean);
   return `<div class="pimg wide"><div class="bar"><button class="icon-btn white" data-a="back" aria-label="Назад">${ic('back', '#0E1726', 22)}</button></div>
-<div class="cover gal2" id="gal">${list.map(src => `<div class="gi2">${img(src, alt)}</div>`).join('')}</div>${list.length > 1 ? `<div class="cnt2">${list.length} фото</div>` : ''}</div>`;
+<div class="cover gal2" id="gal">${list.map(src => `<div class="gi2" data-a="zoom">${img(src, alt)}</div>`).join('')}</div>${list.length > 1 ? `<div class="cnt2">${list.length} фото</div>` : ''}</div>`;
 }
 // Главная: ленты разделов — продукты, услуги мастеров, Express, гостиницы
 function homeVerts() {
@@ -1255,7 +1258,7 @@ ${svcOn() ? `<button class="btn" data-a="probSvc" data-x="other|">${ic('wrench',
     const upsell = svc ? `<button class="card upsell${inst ? ' on' : ''}" data-a="upsell" data-x="${esc(id)}"><span class="sq c-blue">${ic('wrench', BLUE, 22)}</span>
 <span><div class="t">Установить у мастера</div><div class="s">${esc(svc.duration)} · от ${money(svc.price_from)}</div></span><span class="tg"><i></i></span></button>` : '';
     const images = (p.images && p.images.length ? p.images : [p.image]).filter(Boolean);
-    const gallery = images.length ? `<div class="gal" id="gal">${images.map(src => `<div class="gi">${img(src, p.name)}</div>`).join('')}</div>${images.length > 1 ? `<div class="dots">${images.map((_, i) => `<i${i === ui.gallery ? ' class="on"' : ''}></i>`).join('')}</div>` : ''}`
+    const gallery = images.length ? `<div class="gal" id="gal">${images.map(src => `<div class="gi" data-a="zoom">${img(src, p.name)}</div>`).join('')}</div>${images.length > 1 ? `<div class="dots">${images.map((_, i) => `<i${i === ui.gallery ? ' class="on"' : ''}></i>`).join('')}</div>` : ''}<button class="zhint" data-a="zoomGal" aria-label="Открыть фото на весь экран">${ZOOM_IC}</button>`
       : `<div class="gal"><div class="gi">${img('')}</div></div>`;
     const attrs = full && full.attributes && full.attributes.length ? `<div class="kicker" style="margin-top:20px">Характеристики</div><div class="card attrs">${full.attributes.map(a => `<div class="ar"><span>${esc(a.name)}</span><b>${esc(a.value)}</b></div>`).join('')}</div>` : '';
     const desc = full && full.description ? `<div class="kicker" style="margin-top:20px">Описание</div><div class="desc${ui.descOpen ? ' open' : ''}">${esc(full.description)}</div>${full.description.length > 220 && !ui.descOpen ? '<button class="linkb" data-a="desc">Показать полностью</button>' : ''}` : '';
@@ -1285,7 +1288,7 @@ ${svcOn() ? `<button class="btn" data-a="probSvc" data-x="other|">${ic('wrench',
       const maxd = Math.max(1, ...dist);
       const bars = [5, 4, 3, 2, 1].map(st => `<div class="rbar"><span>${st}</span>${ic('star', '#F5A623', 11, 0, true)}<i><b style="width:${Math.round(dist[st - 1] / maxd * 100)}%"></b></i><em>${dist[st - 1]}</em></div>`).join('');
       const all = ui.revAll[id], shown = all ? rv.items : rv.items.slice(0, 3);
-      const list = shown.map(x => `<div class="rev"><div class="rev-top"><span class="rev-av">${esc((x.name || 'П').slice(0, 1))}</span><div class="rev-id"><div class="rev-nm">${esc(x.name || 'Покупатель')}</div>${stars(x.value, 12)}</div><span class="rev-dt">${esc(revDate(x))}</span></div>${x.text ? `<div class="rev-tx">${esc(x.text)}</div>` : ''}${x.photos.length ? `<div class="rev-ph">${x.photos.slice(0, 6).map(u => img(u)).join('')}</div>` : ''}${x.reply ? `<div class="rev-rp"><b>Ответ продавца</b>${esc(x.reply)}</div>` : ''}</div>`).join('');
+      const list = shown.map(x => `<div class="rev"><div class="rev-top"><span class="rev-av">${esc((x.name || 'П').slice(0, 1))}</span><div class="rev-id"><div class="rev-nm">${esc(x.name || 'Покупатель')}</div>${stars(x.value, 12)}</div><span class="rev-dt">${esc(revDate(x))}</span></div>${x.text ? `<div class="rev-tx">${esc(x.text)}</div>` : ''}${x.photos.length ? `<div class="rev-ph">${x.photos.slice(0, 6).map(u => `<span class="zi" data-a="zoom">${img(u)}</span>`).join('')}</div>` : ''}${x.reply ? `<div class="rev-rp"><b>Ответ продавца</b>${esc(x.reply)}</div>` : ''}</div>`).join('');
       const more = rv.loading && !rv.items.length ? '<div class="lcount">Загружаем отзывы…</div>'
         : !all && rv.items.length > 3 ? `<button class="btn outline sm" data-a="moreRev" data-x="${esc(id)}">Показать все ${count}</button>`
           : rv.has_more ? `<button class="btn outline sm" data-a="moreRevPage" data-x="${esc(id)}">${rv.loading ? 'Загружаем…' : 'Ещё отзывы'}</button>` : all && rv.items.length > 3 ? `<button class="btn outline sm" data-a="moreRev" data-x="${esc(id)}">Свернуть</button>` : '';
@@ -1813,6 +1816,16 @@ const ACTIONS = {
   },
   go(x) { const i = x.indexOf('|'); go(x.slice(0, i), x.slice(i + 1) || undefined); },
   back() { back(); },
+  // Фото на весь экран: все фото этой галереи, начиная с нажатого
+  zoom(_, el) {
+    if (!window.ZoomView) return;
+    const items = [...el.parentElement.children].filter(c => c.dataset.a === 'zoom');
+    const srcs = [], at = items.indexOf(el);
+    let start = 0;
+    items.forEach((c, i) => { const im = c.querySelector('img'); if (im && !im.classList.contains('broken')) { if (i === at) start = srcs.length; srcs.push(im.currentSrc || im.src); } });
+    ZoomView.open(srcs, start);
+  },
+  zoomGal() { const it = document.querySelectorAll('#gal [data-a="zoom"]')[ui.gallery || 0]; if (it) ACTIONS.zoom('', it); },
   retry(key) {
     if (key === 'feed') { FEED.err = ''; loadFeed(); refresh(); return; }
     if (key === 'list' || key === 'search') { const L = LISTS[LISTS.active]; if (L) { L.err = ''; loadMore(LISTS.active); } if (key === 'search' && searchRender) searchRender(); else refresh(); return; }
