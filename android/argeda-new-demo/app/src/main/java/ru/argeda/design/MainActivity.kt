@@ -295,6 +295,7 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun applyNight(night: Boolean) {
+        Updater.night = night // окно обновления — в том же оформлении
         val bg = if (night) 0xFF0B1220.toInt() else 0xFFF2F5FA.toInt()
         view<View>(R.id.root).setBackgroundColor(bg)
         web.setBackgroundColor(bg)

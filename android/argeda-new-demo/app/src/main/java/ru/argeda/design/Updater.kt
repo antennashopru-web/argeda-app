@@ -1,7 +1,6 @@
 package ru.argeda.design
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -12,6 +11,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.net.ConnectivityManager
 import android.provider.Settings
 import android.widget.Toast
 import org.json.JSONException
@@ -24,7 +25,6 @@ import java.io.IOException
 import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.Locale
 
 /**
  * Автообновление приложения без магазина.
@@ -68,6 +68,15 @@ internal object Updater {
     /** Экран подтверждения системы, который не удалось показать (приложение было свёрнуто). */
     private var waitingConfirm: Intent? = null
 
+    /** Окно обновления, которое сейчас на экране (одно на все шаги: проверка → предложение → скачивание → установка). */
+    private var dlg: UpdateDialog? = null
+
+    /** Тёмная тема окна. Покупательское приложение ставит по выбранному оформлению; кабинеты всегда светлые. */
+    var night = false
+
+    /** Сколько минимум крутится «Проверяю обновления…», чтобы человек успел увидеть, что проверка была. */
+    private const val MIN_CHECKING = 900L
+
     /** Откуда качать: адрес, заголовок Accept (или null) и пароль копии (или null). */
     private class Source(val url: String, val accept: String?, val auth: String? = null)
 
@@ -107,6 +116,31 @@ internal object Updater {
         return if (a == null || a.isFinishing || a.isDestroyed) null else a
     }
 
+    /** Открытое окно обновления (или null, если его закрыли). */
+    private fun shownDialog(): UpdateDialog? = dlg?.takeIf { it.isShowing }
+
+    /** Открытое окно этого экрана или новое. */
+    private fun dialogFor(a: Activity): UpdateDialog {
+        val old = dlg
+        if (old != null && old.owner === a && old.isShowing) return old
+        old?.dismiss()
+        return UpdateDialog(a, night).also { dlg = it }
+    }
+
+    private fun versionName(c: Context): String = try {
+        c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: ""
+    } catch (e: Exception) {
+        ""
+    }
+
+    @Suppress("DEPRECATION")
+    private fun online(c: Context): Boolean = try {
+        val cm = c.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        cm.activeNetworkInfo?.isConnected != false
+    } catch (e: RuntimeException) {
+        true
+    }
+
     // ───────────────────────── проверка ─────────────────────────
 
     /** Проверка при запуске: тихая, не чаще раза в 4 часа. auth — для сайта с HTTP-паролем (копия), например «Basic …». */
@@ -121,7 +155,8 @@ internal object Updater {
 
     private fun check(a: Activity, versionsUrl: String, key: String, currentCode: Int, manual: Boolean, auth: String?) {
         if (busy) {
-            if (manual) Toast.makeText(a, R.string.upd_busy, Toast.LENGTH_SHORT).show()
+            // Уже скачивается или ставится — показываем это окно снова, если его скрыли
+            if (manual && shownDialog() == null) Toast.makeText(a, R.string.upd_busy, Toast.LENGTH_SHORT).show()
             return
         }
         val p = a.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -129,19 +164,38 @@ internal object Updater {
         if (!manual && now - p.getLong("checked_at", 0) < CHECK_EVERY) return
         // Пока идёт проверка (и если она не удастся) — повтор не раньше чем через 5 минут, чтобы не открыть два окна
         p.edit().putLong("checked_at", now - CHECK_EVERY + RETRY_IN).apply()
+        // По кнопке — сразу окно «Проверяю обновления…» с крутящимся значком, чтобы было видно, что нажатие сработало
+        if (manual) dialogFor(a).checking(versionName(a))
+        val started = SystemClock.uptimeMillis()
         Thread({
             val info = fetchInfo(versionsUrl, key, auth)
             // Файл версий прочитали — следующая проверка через 4 часа; не вышло (нет интернета) — через 5 минут
             if (info != null) p.edit().putLong("checked_at", System.currentTimeMillis()).apply()
-            a.runOnUiThread {
-                if (a.isFinishing || a.isDestroyed) return@runOnUiThread
+            val wait = if (manual) maxOf(0L, MIN_CHECKING - (SystemClock.uptimeMillis() - started)) else 0L
+            MAIN.postDelayed({
+                if (a.isFinishing || a.isDestroyed) return@postDelayed
                 if (info == null) {
-                    if (manual) Toast.makeText(a, R.string.upd_check_failed, Toast.LENGTH_SHORT).show()
+                    if (manual) checkFailed(a, versionsUrl, key, currentCode)
                 } else {
                     offer(a, p, info, currentCode, manual, auth)
                 }
-            }
+            }, wait)
         }, "argeda-updater").start()
+    }
+
+    /** Проверка не удалась: в окне — понятная причина и «Повторить»; окно закрыли — коротко внизу экрана. */
+    private fun checkFailed(a: Activity, versionsUrl: String, key: String, currentCode: Int) {
+        val d = shownDialog()
+        if (d == null || d.owner !== a) {
+            Toast.makeText(a, R.string.upd_check_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val offline = !online(a)
+        d.error(
+            a.getString(if (offline) R.string.upd_offline_title else R.string.upd_server_title),
+            a.getString(if (offline) R.string.upd_offline_text else R.string.upd_server_text),
+            null, Runnable { check(a, versionsUrl, key, currentCode, true, null) }
+        )
     }
 
     /** Читает файл версий (2 круга по адресам) и отдаёт запись нужного приложения; null, если не вышло. */
@@ -185,7 +239,11 @@ internal object Updater {
         val notes = info.optString("notes", "").trim()
 
         if (code <= currentCode) {
-            if (manual) Toast.makeText(a, R.string.upd_latest, Toast.LENGTH_SHORT).show()
+            if (manual) {
+                val d = shownDialog()
+                if (d != null && d.owner === a) d.latest(versionName(a))
+                else Toast.makeText(a, R.string.upd_latest, Toast.LENGTH_SHORT).show()
+            }
             return
         }
         // Пользователь уже ответил «Позже» на эту версию — сутки не напоминаем (если версия не обязательная)
@@ -193,24 +251,15 @@ internal object Updater {
             System.currentTimeMillis() - p.getLong("later_at", 0) < LATER_FOR
         ) return
 
-        var text = a.getString(R.string.upd_text, name)
-        if (notes.isNotEmpty()) text = notes + "\n\n" + text
-        if (must) text = a.getString(R.string.upd_must) + "\n\n" + text
-
-        val d = AlertDialog.Builder(a)
-            .setTitle(a.getString(R.string.upd_title, name))
-            .setMessage(text)
-            .setCancelable(!must)
-            .setPositiveButton(R.string.upd_install) { _, _ ->
-                p.edit().putString("dl_url", url).apply()
-                startDownload(a, url, code, auth)
-            }
-        if (!must) {
-            d.setNegativeButton(R.string.upd_later) { _, _ ->
-                p.edit().putInt("later_code", code).putLong("later_at", System.currentTimeMillis()).apply()
-            }
+        val d = dialogFor(a)
+        val later: Runnable? = if (must) null else Runnable {
+            p.edit().putInt("later_code", code).putLong("later_at", System.currentTimeMillis()).apply()
+            d.dismiss()
         }
-        d.show()
+        d.available(name, versionName(a), notes, must, Runnable {
+            p.edit().putString("dl_url", url).apply()
+            startDownload(a, url, code, auth)
+        }, later)
     }
 
     // ───────────────────────── скачивание ─────────────────────────
@@ -231,21 +280,17 @@ internal object Updater {
         busy = true
         val app = a.applicationContext
         val pr = Progress()
-        val dlg = AlertDialog.Builder(a)
-            .setTitle(R.string.upd_downloading_title)
-            .setMessage(app.getString(R.string.upd_progress_start))
-            .setCancelable(true)
-            .setPositiveButton(R.string.upd_hide, null)
-            .create()
-        dlg.show()
+        // То же окно превращается в полосу скачивания; «Скрыть» — качается дальше, установка начнётся сама
+        val dlgNow = dialogFor(a)
+        dlgNow.downloading(0, 0)
         val tick = object : Runnable {
             override fun run() {
-                if (!dlg.isShowing) return
-                dlg.setMessage(progressText(app, pr))
-                MAIN.postDelayed(this, 400)
+                if (!dlgNow.isShowing) return
+                dlgNow.downloading(pr.done, pr.total)
+                MAIN.postDelayed(this, 250)
             }
         }
-        MAIN.postDelayed(tick, 400)
+        MAIN.postDelayed(tick, 250)
 
         Thread({
             val ready: File? = try {
@@ -257,32 +302,23 @@ internal object Updater {
             }
             MAIN.post {
                 MAIN.removeCallbacks(tick)
-                try {
-                    if (dlg.isShowing) dlg.dismiss()
-                } catch (ignored: RuntimeException) {
-                }
                 if (ready == null) {
                     busy = false
-                    Toast.makeText(app, R.string.upd_download_failed, Toast.LENGTH_LONG).show()
+                    if (dlgNow.isShowing) {
+                        val offline = !online(app)
+                        dlgNow.error(
+                            app.getString(if (offline) R.string.upd_offline_title else R.string.upd_download_failed_title),
+                            app.getString(if (offline) R.string.upd_offline_text else R.string.upd_download_failed),
+                            null, Runnable { startDownload(dlgNow.owner, url, code, auth) }
+                        )
+                    } else {
+                        Toast.makeText(app, R.string.upd_download_failed, Toast.LENGTH_LONG).show()
+                    }
                 } else {
                     install(app, ready, code)
                 }
             }
         }, "argeda-update-download").start()
-    }
-
-    private fun progressText(app: Context, pr: Progress): String {
-        val mb = 1024.0 * 1024.0
-        val total = pr.total
-        val done = pr.done
-        if (total > 0) {
-            return app.getString(
-                R.string.upd_progress,
-                String.format(Locale.US, "%.1f", done / mb), String.format(Locale.US, "%.1f", total / mb),
-                (done * 100 / total).toInt()
-            )
-        }
-        return app.getString(R.string.upd_progress_start)
     }
 
     /** Качает APK в cache/updates (или берёт уже скачанный той же версии). Бросает IOException, если ни один адрес не дал годный файл. */
@@ -489,30 +525,29 @@ internal object Updater {
     /** Объясняет и открывает настройки «Установка неизвестных приложений» именно для нашего приложения. */
     private fun askPermission(a: Activity) {
         askedPermission = true
-        AlertDialog.Builder(a)
-            .setTitle(R.string.upd_perm_title)
-            .setMessage(R.string.upd_perm_text)
-            .setCancelable(false)
-            .setPositiveButton(R.string.upd_perm_open) { _, _ ->
-                try {
-                    a.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.packageName)))
-                } catch (e: RuntimeException) {
-                    waitingFile = null
-                    busy = false
-                    Toast.makeText(a, R.string.upd_open_failed, Toast.LENGTH_LONG).show()
-                }
-            }
-            .setNegativeButton(R.string.upd_later) { _, _ ->
+        val d = dialogFor(a)
+        d.permission(Runnable {
+            d.dismiss()
+            try {
+                a.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.packageName)))
+            } catch (e: RuntimeException) {
                 waitingFile = null
-                askedPermission = false
                 busy = false
+                Toast.makeText(a, R.string.upd_open_failed, Toast.LENGTH_LONG).show()
             }
-            .show()
+        }, Runnable {
+            d.dismiss()
+            waitingFile = null
+            askedPermission = false
+            busy = false
+        })
     }
 
     private fun installInBackground(app: Context, apk: File, code: Int) {
         busy = true
-        Toast.makeText(app, R.string.upd_installing, Toast.LENGTH_LONG).show()
+        // Окно «Устанавливаю…» (если приложение на экране), иначе — коротко внизу
+        val a = visible()
+        if (a != null) dialogFor(a).installing() else Toast.makeText(app, R.string.upd_installing, Toast.LENGTH_LONG).show()
         Thread({
             val ok = commitSession(app, apk, code)
             if (!ok) {
@@ -597,6 +632,7 @@ internal object Updater {
             PackageInstaller.STATUS_FAILURE_ABORTED -> {
                 // Нажали «Отмена» — файл оставляем, следующее «Обновить» поставит без нового скачивания
                 busy = false
+                shownDialog()?.dismiss()
             }
             PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> {
                 busy = false
@@ -626,22 +662,27 @@ internal object Updater {
 
     /** Сообщает об ошибке; при withBrowser и открытом приложении предлагает скачать APK браузером (запасной путь). */
     private fun failed(app: Context, msg: Int, withBrowser: Boolean) {
-        Toast.makeText(app, msg, Toast.LENGTH_LONG).show()
-        if (!withBrowser) return
-        val a = visible() ?: return
+        val a = visible()
+        if (a == null) {
+            Toast.makeText(app, msg, Toast.LENGTH_LONG).show()
+            return
+        }
+        val d = dialogFor(a)
         val url = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("dl_url", "") ?: ""
-        if (!url.startsWith("https://")) return
-        AlertDialog.Builder(a)
-            .setMessage(R.string.upd_try_browser)
-            .setPositiveButton(R.string.upd_browser) { _, _ ->
+        val title = a.getString(R.string.upd_install_failed)
+        if (withBrowser && url.startsWith("https://")) {
+            d.error(title, a.getString(R.string.upd_try_browser), a.getString(R.string.upd_browser), Runnable {
+                d.dismiss()
                 try {
                     a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 } catch (e: RuntimeException) {
                     Toast.makeText(a, R.string.no_app, Toast.LENGTH_SHORT).show()
                 }
-            }
-            .setNegativeButton(R.string.upd_later, null)
-            .show()
+            })
+        } else {
+            val body = if (msg == R.string.upd_install_failed) a.getString(R.string.upd_install_failed_text) else a.getString(msg)
+            d.error(title, body, null, null)
+        }
     }
 
     private fun cleanup(app: Context) {

@@ -12,7 +12,6 @@
     <string name="order_changed">Нажмите, чтобы открыть заказ</string>
 
     <!-- Автообновление -->
-    <string name="upd_title">Новая версия %1$s</string>
     <string name="upd_text">Обновление %1$s скачается и установится само. Корзина, заказы и вход сохранятся.</string>
     <string name="upd_must">Без этого обновления заказы могут не оформиться.</string>
     <string name="upd_install">Обновить</string>
@@ -23,7 +22,6 @@
     <string name="upd_busy">Обновление уже скачивается или ставится</string>
     <string name="upd_downloading_title">Скачиваю обновление</string>
     <string name="upd_progress_start">Подключаюсь…</string>
-    <string name="upd_progress">Скачано %1$s из %2$s МБ (%3$d%%). Можно закрыть это окно: установка начнётся сама</string>
     <string name="upd_hide">Скрыть</string>
     <string name="upd_installing">Устанавливаю обновление. Приложение само закроется и обновится — потом откройте его снова</string>
     <string name="upd_perm_title">Нужно одно разрешение</string>
@@ -36,4 +34,21 @@
     <string name="upd_try_browser">Скачать обновление через браузер и поставить вручную?</string>
     <string name="upd_browser">Скачать</string>
     <string name="upd_latest">У вас последняя версия</string>
+    <string name="upd_checking_title">Проверяю обновления…</string>
+    <string name="upd_checking_text">Сейчас установлена версия %1$s</string>
+    <string name="upd_latest_text">Версия %1$s — самая новая. Обновлять ничего не нужно</string>
+    <string name="upd_ok">Хорошо</string>
+    <string name="upd_available_title">Доступна версия %1$s</string>
+    <string name="upd_from_to">%1$s → %2$s</string>
+    <string name="upd_downloading_text">Можно закрыть это окно: установка начнётся сама</string>
+    <string name="upd_progress_short">%1$s из %2$s МБ · %3$d%%</string>
+    <string name="upd_installing_title">Устанавливаю…</string>
+    <string name="upd_offline_title">Нет интернета</string>
+    <string name="upd_offline_text">Подключитесь к Wi-Fi или мобильному интернету и нажмите «Повторить»</string>
+    <string name="upd_server_title">Не удалось проверить</string>
+    <string name="upd_server_text">Сервер обновлений не ответил. Попробуйте ещё раз через минуту</string>
+    <string name="upd_download_failed_title">Не удалось скачать</string>
+    <string name="upd_install_failed_text">Попробуйте ещё раз чуть позже: приложение предложит обновление снова</string>
+    <string name="upd_retry">Повторить</string>
+    <string name="upd_close">Закрыть</string>
 </resources>
